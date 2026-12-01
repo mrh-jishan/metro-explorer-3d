@@ -14,6 +14,7 @@ import { About } from './components/About';
 import { MissionCard } from './components/common';
 import { MissionOverlay } from './missions/MissionOverlay';
 import { RideHud } from './components/RideHud';
+import { FpsMeter } from './components/FpsMeter';
 import { riding } from './state/ride';
 
 function useWide() {
@@ -51,6 +52,7 @@ export function App() {
     <>
       <MapView wide={wide} />
       <TopBar />
+      <FpsMeter />
       {cityLoading.value && <div class="loading"><span class="spinner" />Loading {availableCities.find((c) => c.id === r.city)?.name ?? 'city'}…</div>}
       {cityError.value && <div class="loading error">{cityError.value}</div>}
 

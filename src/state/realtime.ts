@@ -100,7 +100,8 @@ effect(() => {
         if (!stopped && p.buses.length) rtBuses.value = { date: p.date, valid: p.valid, trains: p.buses, liveLines: [...new Set(p.buses.map((b) => b.line))], receivedAt: Date.now() };
         const v = Date.parse(p.valid);
         if (Number.isFinite(v)) next = Math.max(3_000, Math.min(10_000, v - Date.now() + 1_000));
-      } catch { /* optional */ }
+        busFailures = 0;
+      } catch { next = Math.min(60_000, 5_000 * 2 ** busFailures++); }
     }
     if (!stopped) timers.push(window.setTimeout(pollBuses, next));
   };
@@ -108,7 +109,8 @@ effect(() => {
     if (!visible() || stopped) return;
     try { const a = await getJson<{ date: string; alerts: Alert[] }>(`/api/rt/${city}/alerts`); if (!stopped) rtAlerts.value = a; } catch { /* optional */ }
   };
-  getJson<RtStatus>(`/api/rt/${city}/status`)
+  let busFailures = 0;
+  const connect = (attempt: number) => getJson<RtStatus>(`/api/rt/${city}/status`)
     .then((s) => {
       if (stopped) return;
       rtStatus.value = s;
@@ -119,7 +121,13 @@ effect(() => {
         timers.push(window.setInterval(pollTrains, 30_000));
       }
     })
-    .catch(() => { if (!stopped) rtStatus.value = null; });
+    .catch(() => {
+      if (stopped) return;
+      rtStatus.value = null;
+      // Realtime server offline: keep simulating, and check again later.
+      timers.push(window.setTimeout(() => connect(attempt + 1), Math.min(60_000, 10_000 * (attempt + 1))));
+    });
+  connect(0);
   timers.push(window.setInterval(() => (tick.value = Date.now()), 2_000));
   return () => { stopped = true; };
 });

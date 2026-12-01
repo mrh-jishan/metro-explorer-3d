@@ -101,7 +101,8 @@ function strip(pos: number[], idx: number[], pts: XZ[], u0: number, u1: number, 
     // Normal (left of travel along the polyline), as in PathSampler.
     const ox = -tz, oz = tx;
     pos.push(x + ox * u0, y, z + oz * u0, x + ox * u1, y, z + oz * u1);
-    if (i > 0) { const a = base + (i - 1) * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+    // Counter-clockwise seen from above, so the strip faces up (not culled).
+    if (i > 0) { const a = base + (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
   }
 }
 

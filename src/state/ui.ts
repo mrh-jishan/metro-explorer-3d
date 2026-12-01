@@ -93,3 +93,8 @@ export const journeyOptions = computed<JourneyOption[]>(() => {
 effect(() => { planFrom.value; planTo.value; planIncludeBuses.value; planChoice.value = 0; });
 
 export const journey = computed<Journey | null>(() => journeyOptions.value[Math.min(planChoice.value, journeyOptions.value.length - 1)]?.journey ?? null);
+
+// ---------------------------------------------------------------- performance overlay
+export interface PerfStats { fps: number; frameMs: number; calls: number; triangles: number; pixelRatio: number }
+export const perfStats = signal<PerfStats | null>(null);
+export const perfExpanded = signal(false);

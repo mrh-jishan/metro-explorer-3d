@@ -244,7 +244,7 @@ export class TrackProfile {
         add(this.sweep(a - 1, b + 1, [[1.59, 0.62], [1.59, 0.55]]), band);
         for (const off of [-0.5, 0.05, 0.6]) add(this.sweep(a, b, [[off - 0.04, 1.22], [off + 0.04, 1.22]]), lightMat);
       } else if (this.line.mode !== 'bus') {
-        add(this.sweep(a, b, [[-0.9, 0.62], [0.9, 0.62], [0.9, 0.66], [-0.9, 0.66]], true), canopy, true);
+        add(this.sweep(a, b, [[-0.34, 0.6], [0.34, 0.6], [0.34, 0.63], [-0.34, 0.63]], true), canopy, false);
       }
       // Name signs facing each track.
       const tex = this.sign(station.name, station.nameLocal, this.line.color);

@@ -20,9 +20,13 @@ export interface EngineHooks {
   onPick(p: Pick): void;
   /** Called every frame with real seconds elapsed; returns sim time, period and live trains. */
   onFrame(dt: number): { time: number; period: Period; live?: LiveFrame | null };
+  /** Render statistics, twice a second. */
+  onStats?(s: EngineStats): void;
   /** Ride telemetry, about 5 times a second while riding. */
   onRide?(info: RideInfo | null): void;
 }
+
+export interface EngineStats { fps: number; frameMs: number; calls: number; triangles: number; pixelRatio: number }
 
 export interface EngineLayers { traffic: boolean; buildings: boolean; trains: boolean; buses: boolean; labels: boolean }
 
@@ -183,10 +187,12 @@ export function createEngine(container: HTMLElement, labelLayer: HTMLElement, ho
   const clock = new THREE.Clock();
   const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
   let rideAcc = 0;
+  const stats = { frames: 0, work: 0, since: performance.now() };
   let raf = 0;
   let frameNo = 0;
   function frame() {
     raf = requestAnimationFrame(frame);
+    const workStart = performance.now();
     const dt = Math.min(clock.getDelta(), 0.1);
     const { time, period, live } = hooks.onFrame(dt);
     if (fly) {
@@ -241,6 +247,13 @@ export function createEngine(container: HTMLElement, labelLayer: HTMLElement, ho
       hoverQueued = null;
     }
     renderer.render(scene, riding ? rider.camera : camera);
+    stats.frames++;
+    stats.work += performance.now() - workStart;
+    const sinceMs = performance.now() - stats.since;
+    if (sinceMs > 500) {
+      hooks.onStats?.({ fps: (stats.frames * 1000) / sinceMs, frameMs: stats.work / stats.frames, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, pixelRatio: renderer.getPixelRatio() });
+      stats.frames = 0; stats.work = 0; stats.since = performance.now();
+    }
     if (labels && frameNo % 2 === 0) {
       if (riding) labels.update(rider.camera, container.clientWidth, container.clientHeight, 99, rider.view === 'aerial' ? 600 : 320);
       else labels.update(camera, container.clientWidth, container.clientHeight, camera.zoom);

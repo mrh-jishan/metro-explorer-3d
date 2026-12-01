@@ -6,7 +6,7 @@ import type { TrainState } from '../sim/network';
 import { cityPack, network } from '../state/city';
 import { busLineIds, freshBuses, freshTrains, liveLines } from '../state/realtime';
 import { advanceSim, period, simTime } from '../state/sim';
-import { baseRoute, go, hiddenLines, hoveredLine, journey, layers, selection } from '../state/ui';
+import { baseRoute, go, hiddenLines, hoveredLine, journey, layers, perfStats, selection } from '../state/ui';
 import { rideInfo, rideRequest, rideView, startRide } from '../state/ride';
 
 /**
@@ -22,6 +22,7 @@ export function MapView({ wide }: { wide: boolean }) {
     const e = createEngine(mapRef.current!, labelsRef.current!, {
       onPick: (p) => (p.kind === 'train' ? startRide({ trainId: p.id, line: p.line, dir: p.dir }) : go(p.kind, p.id)),
       onRide: (info) => (rideInfo.value = info),
+      onStats: (s) => (perfStats.value = s),
       onFrame: (dt) => {
         advanceSim(dt);
         const fresh = freshTrains.peek(), buses = freshBuses.peek(), net = network.peek();
