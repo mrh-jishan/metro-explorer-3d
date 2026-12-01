@@ -117,8 +117,10 @@ export class TrackProfile {
    * Sweeps a 2D cross-section (u = across, v = up) along the track between
    * d0 and d1, following the vertical profile.
    */
-  private sweep(d0: number, d1: number, profile: [number, number][], closed = false, yOff = 0): THREE.BufferGeometry {
+  private sweep(d0: number, d1: number, profile: [number, number][], closed = false, yOff = 0, vTile = 0): THREE.BufferGeometry {
     const pos: number[] = [];
+    const uv: number[] = [];
+    const uMin = Math.min(...profile.map((p) => p[0])), uSpan = Math.max(...profile.map((p) => p[0])) - uMin || 1;
     const idx: number[] = [];
     const tmp = [0, 0, 0];
     const steps = Math.max(1, Math.ceil((d1 - d0) / STEP));
@@ -130,7 +132,10 @@ export class TrackProfile {
       const si = Math.min(this.heights.length - 1, Math.round(d / STEP));
       const y = this.heights[si] + yOff;
       const lat = this.lateral[si];
-      for (const [u, vv] of profile) pos.push(tmp[0] + nx * (u + lat), y + vv, tmp[1] + nz * (u + lat));
+      for (const [u, vv] of profile) {
+        pos.push(tmp[0] + nx * (u + lat), y + vv, tmp[1] + nz * (u + lat));
+        if (vTile) uv.push((u - uMin) / uSpan, d / vTile);
+      }
       if (i > 0) {
         const segs = closed ? P : P - 1;
         for (let k = 0; k < segs; k++) {
@@ -141,6 +146,7 @@ export class TrackProfile {
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    if (vTile) g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     g.setIndex(idx);
     g.computeVertexNormals();
     return g;
@@ -163,12 +169,40 @@ export class TrackProfile {
     return t;
   }
 
+  /** Catenary masts with cross-arms every ~50 m, outside the tunnels. */
+  private addMasts(g: THREE.Group, L: number) {
+    const spots: number[] = [];
+    for (let d = 2; d < L - 2; d += 5) if (!this.undergroundAt(d)) spots.push(d);
+    if (!spots.length) return;
+    const pole = new THREE.BoxGeometry(0.035, 0.75, 0.035).translate(0, 0.375, 0);
+    const arm = new THREE.BoxGeometry(0.025, 0.03, 2.2).translate(0, 0.66, 0);
+    const mat = new THREE.MeshLambertMaterial({ color: 0x8d969b });
+    const poles = new THREE.InstancedMesh(pole, mat, spots.length * 2);
+    const arms = new THREE.InstancedMesh(arm, mat, spots.length);
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
+    const tmp = [0, 0, 0];
+    spots.forEach((d, i) => {
+      this.sampler.at(d, tmp);
+      const si = Math.min(this.heights.length - 1, Math.round(d / STEP));
+      const y = this.heights[si], lat = this.lateral[si];
+      const nx = Math.sin(tmp[2]), nz = Math.cos(tmp[2]);
+      q.setFromAxisAngle(up, tmp[2]);
+      for (const [k, side] of [[0, -1.1], [1, 1.1]] as const) {
+        m4.compose(v.set(tmp[0] + nx * (side + lat), y, tmp[1] + nz * (side + lat)), q, one);
+        poles.setMatrixAt(i * 2 + k, m4);
+      }
+      m4.compose(v.set(tmp[0] + nx * lat, y, tmp[1] + nz * lat), q, one);
+      arms.setMatrixAt(i, m4);
+    });
+    poles.castShadow = arms.castShadow = true;
+    g.add(poles, arms);
+  }
+
   buildRideMeshes(net: Network): THREE.Group {
     const g = new THREE.Group();
     this.group = g;
     const L = this.sampler.length;
-    const ballast = new THREE.MeshLambertMaterial({ color: 0x8f969a });
-    const rail = new THREE.MeshLambertMaterial({ color: 0x4a5056 });
+    const rail = new THREE.MeshLambertMaterial({ color: 0x5d6368 });
     const concrete = new THREE.MeshLambertMaterial({ color: 0x4f575c, side: THREE.DoubleSide });
     const lightMat = new THREE.MeshBasicMaterial({ color: 0xe8dcbc });
     const deckMat = new THREE.MeshLambertMaterial({ color: 0xc9cfd2 });
@@ -179,10 +213,34 @@ export class TrackProfile {
       g.add(m);
       return m;
     };
-    // Ballast bed and four rails (two tracks).
-    add(this.sweep(0, L, [[-1.05, -0.06], [-0.95, 0], [0.95, 0], [1.05, -0.06]]), ballast);
-    for (const t of [-TRACK_HALF, TRACK_HALF]) {
-      for (const r of [-0.072, 0.072]) add(this.sweep(0, L, [[t + r - 0.012, 0.025], [t + r + 0.012, 0.025], [t + r + 0.012, 0], [t + r - 0.012, 0]], true), rail);
+    const mono = this.line.mode === 'monorail';
+    if (mono && this.line.id === 'MO') {
+      // Straddle monorail: one concrete beam per direction.
+      const beam = new THREE.MeshLambertMaterial({ color: 0xd3d6d2 });
+      for (const t of [-TRACK_HALF, TRACK_HALF]) add(this.sweep(0, L, [[t - 0.04, -0.16], [t + 0.04, -0.16], [t + 0.04, 0], [t - 0.04, 0]], true), beam, true);
+    } else if (mono) {
+      // Rubber-tyred guideway (Yurikamome): concrete deck with guide walls.
+      const deck = new THREE.MeshLambertMaterial({ color: 0xcfd3d0 });
+      add(this.sweep(0, L, [[-1.0, -0.04], [1.0, -0.04], [1.0, 0], [-1.0, 0]], true), deck);
+      for (const t of [-TRACK_HALF, TRACK_HALF]) for (const w of [-0.2, 0.2]) add(this.sweep(0, L, [[t + w - 0.015, 0], [t + w + 0.015, 0], [t + w + 0.015, 0.06], [t + w - 0.015, 0.06]], true), deck);
+    } else {
+      // Ballast with concrete sleepers (texture), then profiled rails with polished heads.
+      add(this.sweep(0, L, [[-1.05, -0.06], [-0.95, 0], [0.95, 0], [1.05, -0.06]], false, 0, SLEEPER_TILE), sleeperMaterial());
+      const railTop = new THREE.MeshBasicMaterial({ color: 0xd9dde0 });
+      for (const t of [-TRACK_HALF, TRACK_HALF]) {
+        for (const r of [-0.0535, 0.0535]) {
+          const x = t + r;
+          add(this.sweep(0, L, [[x - 0.006, 0.012], [x + 0.006, 0.012], [x + 0.006, 0.026], [x + 0.011, 0.026], [x + 0.011, 0.035], [x - 0.011, 0.035], [x - 0.011, 0.026], [x - 0.006, 0.026], [x - 0.006, 0.012], [x - 0.014, 0.012], [x - 0.014, 0.006], [x + 0.014, 0.006], [x + 0.014, 0.012]], true), rail);
+          add(this.sweep(0, L, [[x - 0.01, 0.0352], [x + 0.01, 0.0352]]), railTop);
+        }
+      }
+      // Overhead power: catenary masts and wires on JR/private lines; rigid conductor rail in most subway tunnels.
+      const wire = new THREE.MeshBasicMaterial({ color: 0x2c3236 });
+      const thirdRail = ['G', 'M', 'Mb'].includes(this.line.id);
+      if (this.line.mode !== 'metro' || !thirdRail) {
+        for (const t of [-TRACK_HALF, TRACK_HALF]) add(this.sweep(0, L, [[t - 0.0015, 0.53], [t + 0.0015, 0.53]]), wire);
+      }
+      if (this.line.mode !== 'metro') this.addMasts(g, L);
     }
 
     // Tunnels: concrete box seen from inside, with a lit strip along the ceiling.
@@ -317,4 +375,46 @@ export function solveCorridors(tracks: TrackProfile[]) {
       (grid.get(kk) ?? grid.set(kk, []).get(kk)!).push({ line: li, ang: tmp[2] });
     }
   });
+}
+
+// ---------------------------------------------------------------- sleeper texture
+
+const SLEEPER_TILE = 0.12; // 1.2 m of track per texture repeat (two sleepers)
+let sleeperMat: THREE.MeshLambertMaterial | null = null;
+
+/** Gravel ballast with concrete sleepers under both tracks (across = u, along = v). */
+function sleeperMaterial(): THREE.MeshLambertMaterial {
+  if (sleeperMat) return sleeperMat;
+  const W = 512, H = 64;
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const x = c.getContext('2d')!;
+  x.fillStyle = '#8b9093';
+  x.fillRect(0, 0, W, H);
+  // Gravel speckle
+  for (let i = 0; i < 2600; i++) {
+    const g = 110 + Math.floor(Math.random() * 70);
+    x.fillStyle = `rgb(${g},${g + 3},${g + 5})`;
+    x.fillRect(Math.random() * W, Math.random() * H, 2, 2);
+  }
+  const toX = (u: number) => ((u + 1.05) / 2.1) * W;
+  for (const t of [-0.5, 0.5]) {
+    const x0 = toX(t - 0.115), x1 = toX(t + 0.115);
+    // Tamped, darker bed under the track
+    x.fillStyle = 'rgba(70,74,77,0.35)';
+    x.fillRect(toX(t - 0.15), 0, toX(t + 0.15) - toX(t - 0.15), H);
+    for (const y0 of [6, 6 + H / 2]) {
+      x.fillStyle = '#9ea2a3';
+      x.fillRect(x0, y0, x1 - x0, 12);
+      x.fillStyle = '#7d8183';
+      x.fillRect(x0, y0 + 10, x1 - x0, 2);
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  sleeperMat = new THREE.MeshLambertMaterial({ map: tex });
+  return sleeperMat;
 }

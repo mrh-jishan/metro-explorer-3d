@@ -22,6 +22,9 @@ export interface LiveFrame { lines: ReadonlySet<string>; trains: TrainState[] }
 interface LineVis { line: Line; sampler: PathSampler; track: TrackProfile; obj?: Line2; mat?: LineMaterial; casing?: Line2; casingMat?: LineMaterial; y: number }
 
 /** A train as drawn this frame: head-car position and heading (for picking and riding). */
+/** One car of the followed train (world units). */
+export interface CarPose { x: number; y: number; z: number; ang: number; len: number }
+
 export interface PlacedTrain { state: TrainState; x: number; y: number; z: number; ang: number; len: number; underground: boolean }
 
 export interface TransitLayer {
@@ -40,6 +43,9 @@ export interface TransitLayer {
   /** Meshes to raycast for train picking, and instance → train lookup. */
   pickTrain(ray: THREE.Raycaster): PlacedTrain | null;
   placed: PlacedTrain[];
+  /** Follow one train: its car poses are recorded each frame. */
+  setFollow(id: string | null): void;
+  followPoses: CarPose[];
   update(t: number, period: Period, ppu: number, res: THREE.Vector2, live?: LiveFrame | null): void;
 }
 
@@ -149,6 +155,8 @@ export function buildTransit(net: Network): TransitLayer {
   let lastPpu = -1;
   let world = false;
   const placed: PlacedTrain[] = [];
+  let followId: string | null = null;
+  const followPoses: CarPose[] = [];
   const trains: TrainState[] = [];
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), s = new THREE.Vector3(), c = new THREE.Color();
   const up = new THREE.Vector3(0, 1, 0);
@@ -221,7 +229,7 @@ export function buildTransit(net: Network): TransitLayer {
       const cx = (a3[0] + b3[0]) / 2, cz = (a3[1] + b3[1]) / 2;
       const nx = Math.sin(a3[2]), nz = Math.cos(a3[2]); // perpendicular to the track tangent
       const dMid = wrap((front + back) / 2);
-      const y = lv.track.yAt(dMid) + (world ? 0 : 0.1);
+      const y = lv.track.yAt(dMid) + (world ? (l.mode === 'monorail' ? 0 : 0.035) : 0.1);
       const lat = side + lv.track.latAt(dMid);
       v.set(cx + nx * lat, y, cz + nz * lat);
       // Rear cab car faces backwards.
@@ -229,6 +237,7 @@ export function buildTransit(net: Network): TransitLayer {
       q.setFromAxisAngle(up, isTail ? ang + Math.PI : ang);
       const ks = world ? 1 : k;
       m4.compose(v, q, s.set(world ? 1 : Math.min(k, 1.15), ks, ks));
+      if (tr.id === followId) followPoses.push({ x: v.x, y, z: v.z, ang, len: carLen });
       const batch = isHead || isTail ? cab : mid;
       const idx = batch.push(m4, c);
       if (idx >= 0) owners.get(batch)![idx] = placed.length;
@@ -244,6 +253,8 @@ export function buildTransit(net: Network): TransitLayer {
     samplers,
     tracks,
     placed,
+    followPoses,
+    setFollow(id) { followId = id; },
     setHidden(h) { hidden = h; applyVisibility(); },
     setFocus(f) { focus = f; applyVisibility(); },
     setTrainsVisible(on) { vehicles.visible = on; },
@@ -330,6 +341,7 @@ export function buildTransit(net: Network): TransitLayer {
         lastPpu = ppu;
       }
       placed.length = 0;
+      followPoses.length = 0;
       all.forEach((b) => b.begin());
       if (vehicles.visible) {
         trains.length = 0;

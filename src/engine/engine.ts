@@ -84,6 +84,18 @@ export function createEngine(container: HTMLElement, labelLayer: HTMLElement, ho
   scene.add(ground, shadowCatcher);
 
   const rider = new RideController();
+  scene.add(rider.ghost);
+  let lastUnder = false;
+  const LIGHT_DIR = new THREE.Vector3(-300, 700, -120);
+  const lf = LIGHT_DIR.clone().negate().normalize();
+  const lr = new THREE.Vector3().crossVectors(lf, new THREE.Vector3(0, 1, 0)).normalize();
+  const lu = new THREE.Vector3().crossVectors(lr, lf);
+  /** Snap the shadow camera to whole shadow-map texels so shadows don't shimmer as it moves. */
+  const snapToTexels = (p: THREE.Vector3, extent: number) => {
+    const texel = (2 * extent) / sun.shadow.mapSize.x;
+    const x = Math.round(p.dot(lr) / texel) * texel, y = Math.round(p.dot(lu) / texel) * texel, f = p.dot(lf);
+    return p.copy(lr).multiplyScalar(x).addScaledVector(lu, y).addScaledVector(lf, f);
+  };
   const groundColor = new THREE.Color(GROUND), skyColor = new THREE.Color(SKY);
   const selRing = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xe2483d, transparent: true, depthWrite: false }));
   selRing.visible = false;
@@ -185,7 +197,7 @@ export function createEngine(container: HTMLElement, labelLayer: HTMLElement, ho
 
   // ---------------- loop
   const clock = new THREE.Clock();
-  const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
+  const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3(), tmp3 = new THREE.Vector3();
   let rideAcc = 0;
   const stats = { frames: 0, work: 0, since: performance.now() };
   let raf = 0;
@@ -214,10 +226,13 @@ export function createEngine(container: HTMLElement, labelLayer: HTMLElement, ho
     const riding = rider.active;
     const p = riding ? 20 : ppu();
     const focusPt = riding ? rider.focusPoint(tmp2) : tg;
-    const extent = riding ? 160 : Math.min(400, (camera.top - camera.bottom) / camera.zoom);
-    sun.castShadow = riding || camera.zoom > 5;
-    sun.position.set(focusPt.x - 300, 700, focusPt.z - 120);
-    sun.target.position.copy(focusPt);
+    // Quantise the shadow area (powers of two) so zooming doesn't make shadows swim.
+    const rawExtent = riding ? 160 : Math.min(400, (camera.top - camera.bottom) / camera.zoom);
+    const extent = Math.pow(2, Math.ceil(Math.log2(Math.max(16, rawExtent))));
+    sun.castShadow = riding ? !lastUnder : camera.zoom > 5;
+    const sp = snapToTexels(tmp3.copy(focusPt), extent);
+    sun.position.copy(sp).add(LIGHT_DIR);
+    sun.target.position.copy(sp);
     Object.assign(sun.shadow.camera, { left: -extent, right: extent, top: extent, bottom: -extent, near: 1, far: 2000 });
     sun.shadow.camera.updateProjectionMatrix();
 
@@ -226,7 +241,9 @@ export function createEngine(container: HTMLElement, labelLayer: HTMLElement, ho
     transit?.update(time, period, p, res, live);
     traffic?.update(dt, period, layerState.traffic && (riding || camera.zoom > 2.2));
     if (riding && net && transit) {
-      const info = rider.update(net, transit.placed, time, dt);
+      const info = rider.update(net, transit.placed, time, dt, transit.followPoses);
+      transit.setFollow(info?.trainId || null);
+      lastUnder = !!info?.underground;
       // Street labels would float through tunnel walls: hide them underground.
       labels?.setVisible(layerState.labels && !(info?.underground && rider.view !== 'aerial'));
       rideAcc += dt;
@@ -339,7 +356,10 @@ export function createEngine(container: HTMLElement, labelLayer: HTMLElement, ho
         scene.background = skyColor;
         scene.fog = new THREE.Fog(SKY, 260, 1500);
         selRing.visible = false;
+        rider.setOccluders(() => [...(realOn && realBuildings ? [realBuildings.root] : buildings ? [buildings] : []), ...(dests?.objects ?? [])]);
       } else if (!req && was) {
+        transit?.setFollow(null);
+        lastUnder = false;
         controls.enabled = true;
         transit?.setWorldScale(false);
         terrain?.setWorldScale(false);

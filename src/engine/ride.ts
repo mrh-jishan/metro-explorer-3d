@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Network, TrainInfo } from '../sim/network';
-import type { PlacedTrain } from './layers/transit';
+import type { CarPose, PlacedTrain } from './layers/transit';
 import { M } from './util';
 
 export type RideView = 'cab' | 'chase' | 'aerial';
@@ -47,9 +47,54 @@ export class RideController {
   private smoothPos = new THREE.Vector3();
   private smoothLook = new THREE.Vector3();
   private wasUnder = false;
+  /** Translucent copy of the followed train, drawn through the ground when it's underground. */
+  readonly ghost = new THREE.Group();
+  private ghostMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75, depthTest: false, depthWrite: false });
+  private ghostBoxes: THREE.Mesh[] = [];
+  private occluders: () => THREE.Object3D[] = () => [];
+  private ray = new THREE.Raycaster();
+  private pull = 1; // 0..1 fraction of the chase distance kept clear of buildings
+  private frameNo = 0;
+  private pullTarget = 1;
+  setOccluders(f: () => THREE.Object3D[]) { this.occluders = f; }
 
   constructor() {
     this.camera = new THREE.PerspectiveCamera(55, 1, 0.3, 4000);
+    this.ghost.renderOrder = 20;
+    this.ghost.visible = false;
+    // Beacon: a pin above the underground train, visible through everything.
+    const pinMat = new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false, depthWrite: false, transparent: true, opacity: 0.95 });
+    this.beacon = new THREE.Group();
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 9, 8).translate(0, 4.5, 0), pinMat);
+    const head = new THREE.Mesh(new THREE.ConeGeometry(1.4, 2.6, 4).rotateX(Math.PI).translate(0, 11, 0), this.ghostMat);
+    stem.renderOrder = head.renderOrder = 21;
+    this.beacon.add(stem, head);
+    this.ghost.add(this.beacon);
+  }
+  private beacon: THREE.Group;
+
+  private updateGhost(poses: CarPose[], color: string, show: boolean) {
+    this.ghost.visible = show && poses.length > 0;
+    if (!this.ghost.visible) return;
+    this.ghostMat.color.set(color).lerp(new THREE.Color(0xffffff), 0.25);
+    while (this.ghostBoxes.length < poses.length) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), this.ghostMat);
+      m.userData.car = true;
+      m.renderOrder = 20;
+      this.ghostBoxes.push(m);
+      this.ghost.add(m);
+    }
+    const h = poses[0];
+    this.beacon.position.set(h.x, 0, h.z);
+    this.beacon.rotation.y = performance.now() / 600;
+    this.ghostBoxes.forEach((m, i) => {
+      const p = poses[i];
+      m.visible = !!p;
+      if (!p) return;
+      m.position.set(p.x, p.y + 0.25, p.z);
+      m.rotation.set(0, p.ang, 0);
+      m.scale.set(p.len * 0.97, 0.6, 0.55);
+    });
   }
 
   get active() { return !!this.req; }
@@ -61,6 +106,7 @@ export class RideController {
     this.speed.init = false;
     this.lostFor = 0;
     this.yaw = this.pitch = 0;
+    this.ghost.visible = false;
   }
 
   resize(aspect: number) {
@@ -108,7 +154,7 @@ export class RideController {
   }
 
   /** Per-frame update. Returns telemetry for the HUD. */
-  update(net: Network, placed: PlacedTrain[], simTime: number, dt: number): RideInfo | null {
+  update(net: Network, placed: PlacedTrain[], simTime: number, dt: number, poses: CarPose[] = []): RideInfo | null {
     if (!this.req) return null;
     const req = this.req;
     const tr = this.pick(net, placed);
@@ -137,12 +183,20 @@ export class RideController {
     let eye: THREE.Vector3, look: THREE.Vector3;
     const under = tr.underground;
     if (this.view === 'cab') {
-      eye = base.clone().addScaledVector(fwd, tr.len / 2 + 1.6).add(new THREE.Vector3(0, 0.45, 0));
+      eye = base.clone().addScaledVector(fwd, tr.len / 2 - 0.05).add(new THREE.Vector3(0, 0.3, 0)); // driver's eye ~3 m up
       look = eye.clone().addScaledVector(fwd, 50);
     } else if (this.view === 'chase' && under) {
-      // Inside the tunnel: low and close behind the train.
-      eye = base.clone().addScaledVector(fwd, -(tr.len / 2 + 4.5)).add(new THREE.Vector3(0, 0.62, 0));
-      look = base.clone().addScaledVector(fwd, 12).add(new THREE.Vector3(0, 0.3, 0));
+      // Inside the tunnel: ride above the second car (cars follow the track,
+      // so the camera stays inside the tunnel on curves), looking past the cab.
+      const c1 = poses[1] ?? poses[0];
+      if (c1) {
+        const f1 = new THREE.Vector3(Math.cos(c1.ang), 0, -Math.sin(c1.ang));
+        eye = new THREE.Vector3(c1.x, c1.y + 0.62, c1.z).addScaledVector(f1, -c1.len * 0.35);
+        look = base.clone().addScaledVector(fwd, tr.len * 2).add(new THREE.Vector3(0, 0.35, 0));
+      } else {
+        eye = base.clone().addScaledVector(fwd, -(tr.len / 2 + 1.5)).add(new THREE.Vector3(0, 0.62, 0));
+        look = base.clone().addScaledVector(fwd, 12).add(new THREE.Vector3(0, 0.3, 0));
+      }
     } else if (this.view === 'chase') {
       eye = base.clone().addScaledVector(fwd, -(tr.len / 2 + 22)).add(new THREE.Vector3(0, 8, 0));
       look = base.clone().addScaledVector(fwd, 30).add(new THREE.Vector3(0, 1, 0));
@@ -150,6 +204,23 @@ export class RideController {
       eye = base.clone().addScaledVector(fwd, -80).addScaledVector(side, 35).add(new THREE.Vector3(0, 75, 0));
       look = base.clone();
     }
+    // Above ground: if buildings block the view of the train, move the camera in.
+    if (this.view !== 'cab' && !under) {
+      if (this.frameNo++ % 6 === 0) {
+        const target = base.clone().add(new THREE.Vector3(0, 0.4, 0));
+        const toEye = eye.clone().sub(target);
+        const full = toEye.length();
+        this.ray.set(target, toEye.normalize());
+        this.ray.far = full;
+        const hit = this.ray.intersectObjects(this.occluders(), true)[0];
+        this.pullTarget = hit ? Math.max(0.18, (hit.distance - 1.2) / full) : 1;
+      }
+      this.pull += (this.pullTarget - this.pull) * (1 - Math.exp(-dt * (this.pullTarget < this.pull ? 10 : 2)));
+      const target = base.clone().add(new THREE.Vector3(0, 0.4, 0));
+      eye = target.clone().lerp(eye, this.pull);
+    } else this.pull = this.pullTarget = 1;
+    this.updateGhost(poses, tr.state.line.color, under && this.view === 'aerial');
+
     // Look-around: rotate the look direction around the eye.
     const dirV = look.clone().sub(eye);
     dirV.applyAxisAngle(new THREE.Vector3(0, 1, 0), this.yaw);
