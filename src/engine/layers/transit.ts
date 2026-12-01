@@ -7,14 +7,15 @@ import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js
 import type { Period } from '../../core/types';
 import type { XZ } from '../../core/projection';
 import { trainsOn, type Line, type Network, type TrainState } from '../../sim/network';
+import { dispatch } from '../../sim/dispatch';
 import type { Journey } from '../../sim/planner';
 import { M, PathSampler } from '../util';
-import { bus, highSpeedCar, railCar, VehicleBatch } from '../models';
+import { bus, gangway, highSpeedCar, railCar, VehicleBatch } from '../models';
 import { TrackProfile, solveCorridors } from '../track';
 
 const MODE_W: Record<string, number> = { metro: 1.4, rail: 1.7, monorail: 1.3, tram: 1, highspeed: 2, bus: 0.8 };
 export const LINE_Y = 0.6;
-const CAR_GAP = 0.06;
+const CAR_GAP = 0.03;
 
 /** Real train positions for lines with live data; other lines stay simulated. */
 export interface LiveFrame { lines: ReadonlySet<string>; trains: TrainState[] }
@@ -140,6 +141,7 @@ export function buildTransit(net: Network): TransitLayer {
     hsCab: new VehicleBatch(highSpeedCar(true), 600, vehicles),
     hsMid: new VehicleBatch(highSpeedCar(false), 4000, vehicles),
     bus: new VehicleBatch(bus(), 3000, vehicles),
+    gangway: new VehicleBatch(gangway(), maxCars, vehicles),
   };
   const all = Object.values(batches);
   // instance → placed index, per batch
@@ -248,6 +250,16 @@ export function buildTransit(net: Network): TransitLayer {
       const ks = world ? 1 : k;
       m4.compose(v, q, s.set((world ? 1 : Math.min(k, 1.15)) * blockScale, ks, ks));
       if (tr.id === followId) followPoses.push({ x: v.x, y, z: v.z, ang, len: carLen });
+      // Gangway at the coupling behind this car, angled along the track there (bisects the two coaches).
+      if (!lowDetail && !isBus && i < nCars - 1) {
+        const dj = l.loop ? wrap(back - sign * CAR_GAP / 2) : back - sign * CAR_GAP / 2;
+        atExt(lv.sampler, dj, b3);
+        const jl = side + lv.track.latAt(wrap(dj));
+        v.set(b3[0] + Math.sin(b3[2]) * jl, lv.track.yAt(wrap(dj)) + (world ? (l.mode === 'monorail' ? 0 : 0.035) : 0.1), b3[1] + Math.cos(b3[2]) * jl);
+        q.setFromAxisAngle(up, b3[2]);
+        m4.compose(v, q, s.set(1, ks, ks));
+        batches.gangway.push(m4, c, bodyC);
+      }
       const batch = isHead || isTail ? cab : mid;
       const idx = batch.push(m4, c, bodyC);
       if (idx >= 0) owners.get(batch)![idx] = placed.length;
@@ -379,6 +391,7 @@ export function buildTransit(net: Network): TransitLayer {
         const showBus = (l: Line) => l.mode !== 'bus' || (busesOn && ppu > 0.9);
         for (const lv of vis) if (!hidden.has(lv.line.id) && !live?.lines.has(lv.line.id) && showBus(lv.line)) trainsOn(lv.line, t, period, trains);
         if (live) for (const tr of live.trains) if (!hidden.has(tr.line.id) && showBus(tr.line)) trains.push(tr);
+        dispatch(trains); // block separation: no train runs into the one ahead
         const k = Math.max(1, 2.6 / (0.3 * ppu)); // keep trains a few pixels wide when zoomed out
         for (const tr of trains) placeTrain(tr, k);
       }

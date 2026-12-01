@@ -1,7 +1,7 @@
 import { useSignalEffect } from '@preact/signals';
 import { useEffect, useState } from 'preact/hooks';
 import { availableCities, cityError, cityLoading, cityPack, selectCity } from './state/city';
-import { baseRoute, go, route } from './state/ui';
+import { baseRoute, go, route, sendMap } from './state/ui';
 import { MapView } from './components/MapView';
 import { TopBar } from './components/TopBar';
 import { Home } from './components/Home';
@@ -89,7 +89,9 @@ export function App() {
           )}
           {!['missions', 'costs', 'about'].includes(base.view) && <TimeBar />}
           <div class="zoom-ctrl">
-            <button aria-label="Overview" title="Overview" onClick={() => go('explore')}>⌂</button>
+            <button aria-label="Zoom in" title="Zoom in (or pinch / scroll)" onClick={() => sendMap('zoomIn')}>+</button>
+            <button aria-label="Zoom out" title="Zoom out" onClick={() => sendMap('zoomOut')}>−</button>
+            <button aria-label="Overview" title="Show all of the city" onClick={() => { if (base.view !== 'explore' && base.view !== 'home') go('explore'); sendMap('overview'); }}>⌂</button>
           </div>
           <RideHud />
           {mission && (

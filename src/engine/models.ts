@@ -109,6 +109,14 @@ export function highSpeedCar(cab: boolean): VehicleModel {
   return { neutral: merge(neutral), body: merge(bodyParts), livery: merge(livery), length: L };
 }
 
+/** Gangway (bellows) between two coaches: fills the wedge that opens on curves. */
+export function gangway(): VehicleModel {
+  const W = 0.25, H = 0.3, Y = 0.09, L = 0.16;
+  const neutral = [part(box(L, H, W, 0, Y, 0), 0x2f3438)];
+  for (const x of [-0.05, 0, 0.05]) neutral.push(part(box(0.012, H + 0.01, W + 0.01, x, Y - 0.005, 0), 0x1f2326)); // folds
+  return { neutral: merge(neutral), body: merge([part(box(0.001, 0.001, 0.001, 0, 0, 0), 0xffffff)]), livery: merge([part(box(0.001, 0.001, 0.001, 0, 0, 0), 0xffffff)]), length: L };
+}
+
 /** City bus (Toei style: cream body, coloured band). */
 export function bus(): VehicleModel {
   const L = 1.1, W = 0.25, H = 0.3, Y = 0.04;

@@ -34,7 +34,7 @@ export class TrackProfile {
   readonly sampler: PathSampler;
   readonly mapY: number;
   readonly tunnels: Interval[];
-  readonly bridges: Interval[];
+  bridges: Interval[];
   private heights: Float32Array;
   /** Lateral offset (units) from the shared-corridor solver, per STEP sample. */
   lateral: Float32Array;
@@ -47,7 +47,7 @@ export class TrackProfile {
     this.sampler = sampler;
     this.mapY = mapY;
     // Four main levels, plus a per-line sub-level so no two lines share a depth (no coplanar halls = no flicker).
-    this.depth = TUNNEL_Y - (depthLevel % 4) * TUNNEL_STEP - Math.floor(depthLevel / 4) * 0.37;
+    this.depth = TUNNEL_Y - (depthLevel % 4) * TUNNEL_STEP - Math.floor(depthLevel / 4) * 0.65;
     const net = line.net;
     const L = sampler.length;
     this.bridges = merge((net.bridges ?? []).map(([a, b]) => [a * M, b * M] as Interval));
@@ -107,6 +107,21 @@ export class TrackProfile {
     return this.heights[i0] + (this.heights[i1] - this.heights[i0]) * (i - i0);
   }
 
+  heightAtIndex(k: number) { return this.heights[Math.max(0, Math.min(this.heights.length - 1, k))]; }
+
+  /** Raise the track around sample k (flyover over a crossing line), with ramps. */
+  addFlyover(k: number, lift: number) {
+    const RAMP_N = 18; // ~270 m ramps
+    for (let m = Math.max(0, k - RAMP_N - 4); m <= Math.min(this.heights.length - 1, k + RAMP_N + 4); m++) {
+      const dist = Math.max(0, Math.abs(m - k) - 4);
+      const t = Math.max(0, 1 - dist / RAMP_N);
+      const add = lift * t * t * (3 - 2 * t);
+      // Underground lines dive instead of climbing.
+      if (this.heights[m] < -0.5) this.heights[m] -= add; else this.heights[m] += add;
+    }
+    this.bridges.push([Math.max(0, (k - 4) * STEP), Math.min(this.sampler.length, (k + 4) * STEP)]);
+  }
+
   /** Lateral offset of this line's track in ride mode (shared corridors). */
   latAt(d: number): number {
     if (!this.world) return 0;
@@ -132,6 +147,9 @@ export class TrackProfile {
     const tmp = [0, 0, 0];
     // Sample at the track's own bends plus every ≤ 6 units (60 m) on straights:
     // smooth curves at a fraction of the triangles of fixed fine steps.
+    const Ltot = this.sampler.length;
+    d0 = Math.max(0, Math.min(Ltot, d0)); d1 = Math.max(0, Math.min(Ltot, d1));
+    if (d1 - d0 < 1e-3) d1 = Math.min(Ltot, d0 + 1e-3);
     const ds: number[] = [d0];
     const cum = this.sampler.cum;
     let last = d0;
@@ -149,7 +167,7 @@ export class TrackProfile {
       const d = ds[i];
       this.sampler.at(d, tmp);
       const nx = Math.sin(tmp[2]), nz = Math.cos(tmp[2]);
-      const si = Math.min(this.heights.length - 1, Math.round(d / STEP));
+      const si = Math.max(0, Math.min(this.heights.length - 1, Math.round(d / STEP)));
       const y = this.heights[si] + yOff;
       const lat = this.lateral[si];
       for (const [u, vv] of profile) {
@@ -348,10 +366,10 @@ export class TrackProfile {
       const tmp = [0, 0, 0];
       for (let d = a + 3; d < b - 3; d += 7) {
         this.sampler.at(d, tmp);
-        const y = this.heights[Math.round(d / STEP)];
+        const y = this.heightAtIndex(Math.round(d / STEP));
         if (y < 0.4) continue;
         const p = new THREE.Mesh(new THREE.BoxGeometry(0.5, y, 0.7), deckMat);
-        const pl = this.lateral[Math.round(d / STEP)];
+        const pl = this.lateral[Math.max(0, Math.min(this.lateral.length - 1, Math.round(d / STEP)))];
         p.position.set(tmp[0] + Math.sin(tmp[2]) * pl, y / 2 - 0.15, tmp[1] + Math.cos(tmp[2]) * pl);
         p.rotation.y = tmp[2];
         p.castShadow = true;
@@ -439,51 +457,79 @@ export const RIDE_CONST = { TUNNEL_Y, TRACK_HALF };
 /**
  * Lines that run along the same corridor (shared tracks such as Fukutoshin /
  * Yūrakuchō, or parallel JR lines) would be drawn on top of each other. Each
- * later line is shifted sideways by one track-pair width where it runs within
- * ~12 m of an earlier line for more than ~150 m. Offsets ease in and out.
+ * line, sample by sample, takes the lowest lane slot not used by any parallel
+ * line already placed nearby (including its own track elsewhere, e.g. the
+ * Ōedo loop). Slots are widened along the track so a line is fully shifted
+ * before it meets its neighbour, then eased so trains glide across.
  */
 export function solveCorridors(tracks: TrackProfile[]) {
   const CELL = 2;
-  const WIDTH = 2.4; // one double-track corridor (~24 m)
-  const grid = new Map<string, { line: number; ang: number }[]>();
+  const STEP_U = 1.5; // lane spacing (double track ±0.5 + train width + clearance)
+  const MIN_SEP = 1.4; // closest two shifted centre lines may come
+  const CANDS = [0, STEP_U, -STEP_U, 2 * STEP_U, -2 * STEP_U, 3 * STEP_U, -3 * STEP_U];
+  const grid = new Map<string, { line: number; k: number; x: number; z: number; ang: number; y: number }[]>();
   const tmp = [0, 0, 0];
   const key = (x: number, z: number) => `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`;
   tracks.forEach((tr, li) => {
     const n = tr.lateral.length;
-    const slots = new Int8Array(n);
-    for (let k = 0; k < n; k++) {
-      tr.sampler.at(k * STEP, tmp);
-      const x = tmp[0], z = tmp[1], a = tmp[2];
-      const near = new Set<number>();
-      const gx = Math.floor(x / CELL), gz = Math.floor(z / CELL);
+    const pts: [number, number, number][] = [];
+    for (let k = 0; k < n; k++) { tr.sampler.at(k * STEP, tmp); pts.push([tmp[0], tmp[1], tmp[2]]); }
+    // conflict[k][c]: candidate offset c at sample k comes too close to an already-placed parallel track.
+    const conflict = pts.map(([x, z, a], k) => CANDS.map((u) => {
+      const px = x + Math.sin(a) * u, pz = z + Math.cos(a) * u;
+      const gx = Math.floor(px / CELL), gz = Math.floor(pz / CELL);
       for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
         for (const p of grid.get(`${gx + dx},${gz + dz}`) ?? []) {
-          // Parallel (or anti-parallel) only: ignore crossings.
-          if (Math.abs(Math.sin(p.ang - a)) < 0.35) near.add(p.line);
+          if (p.line === li && Math.abs(p.k - k) < 40) continue;
+          if (Math.abs(Math.sin(p.ang - a)) > 0.5) continue; // crossing, not parallel
+          if ((p.x - px) ** 2 + (p.z - pz) ** 2 < MIN_SEP * MIN_SEP) return true;
         }
       }
-      slots[k] = near.size;
+      return false;
+    }));
+    // Hold a lane through each contact: a candidate is usable at k only if free over ±R samples.
+    const R = 14;
+    const chosen = new Float32Array(n);
+    let prev = 0;
+    for (let k = 0; k < n; k++) {
+      const free = (c: number) => { for (let m = Math.max(0, k - R); m <= Math.min(n - 1, k + R); m++) if (conflict[m][c]) return false; return true; };
+      // Prefer staying in the current lane, then the centre, then nearest lanes.
+      const prevIdx = CANDS.indexOf(prev);
+      const order = [prevIdx, ...CANDS.map((_, c) => c).filter((c) => c !== prevIdx)];
+      let pick = order.find(free);
+      if (pick === undefined) pick = CANDS.map((_, c) => c).find((c) => !conflict[k][c]) ?? 0;
+      chosen[k] = prev = CANDS[pick];
     }
-    // Ignore short contacts (crossings, junctions): need a run of ≥ 10 samples.
-    for (let k = 0; k < n;) {
-      let j = k;
-      while (j < n && slots[j] === slots[k]) j++;
-      if (slots[k] > 0 && j - k < 10) for (let m = k; m < j; m++) slots[m] = k > 0 ? slots[k - 1] : 0;
-      k = j;
-    }
-    // Smooth (±15 samples ≈ ±220 m) so trains glide across.
-    const raw = Float32Array.from(slots, (v) => v * WIDTH);
-    const R = 15;
+    // Ease lane changes over ±6 samples (~90 m), then register the actual shifted positions.
+    const E = 6;
     for (let k = 0; k < n; k++) {
       let sum = 0, c = 0;
-      for (let m = Math.max(0, k - R); m <= Math.min(n - 1, k + R); m++) { sum += raw[m]; c++; }
+      for (let m = Math.max(0, k - E); m <= Math.min(n - 1, k + E); m++) { sum += chosen[m]; c++; }
       tr.lateral[k] = sum / c;
     }
-    // Register this line for the lines after it.
-    for (let k = 0; k < n; k += 1) {
-      tr.sampler.at(k * STEP, tmp);
-      const kk = key(tmp[0], tmp[1]);
-      (grid.get(kk) ?? grid.set(kk, []).get(kk)!).push({ line: li, ang: tmp[2] });
+    for (let k = 0; k < n; k++) {
+      const [x, z, a] = pts[k];
+      const u = tr.lateral[k];
+      const px = x + Math.sin(a) * u, pz = z + Math.cos(a) * u;
+      const kk = key(px, pz);
+      (grid.get(kk) ?? grid.set(kk, []).get(kk)!).push({ line: li, k, x: px, z: pz, ang: a, y: tr.heightAtIndex(k) });
+    }
+    // Crossings at (nearly) the same height: this line passes over / under on a flyover.
+    let lastFly = -100;
+    for (let k = 0; k < n; k++) {
+      if (k - lastFly < 30) continue;
+      const [x, z, a] = pts[k];
+      const u = tr.lateral[k], px = x + Math.sin(a) * u, pz = z + Math.cos(a) * u, y = tr.heightAtIndex(k);
+      const gx = Math.floor(px / CELL), gz = Math.floor(pz / CELL);
+      let hit = false;
+      for (let dx = -1; dx <= 1 && !hit; dx++) for (let dz = -1; dz <= 1 && !hit; dz++) {
+        for (const p of grid.get(`${gx + dx},${gz + dz}`) ?? []) {
+          if (p.line === li) continue;
+          if (Math.abs(p.y - y) > 0.75) continue;
+          if ((p.x - px) ** 2 + (p.z - pz) ** 2 < 1.6 * 1.6) { hit = true; break; }
+        }
+      }
+      if (hit) { tr.addFlyover(k, 0.85); lastFly = k; }
     }
   });
 }

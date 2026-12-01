@@ -393,7 +393,7 @@ export function createEngine(container: HTMLElement, labelLayer: HTMLElement, ho
         scene.background = skyColor;
         scene.fog = new THREE.Fog(SKY, 260, 1500);
         selRing.visible = false;
-        rider.setOcclusion((a, b) => ((realOn ? realBuildings?.heights : procHeights) ?? procHeights)?.clearFraction(a, b) ?? 1);
+        rider.setOcclusion((a, b) => Math.min(procHeights?.clearFraction(a, b) ?? 1, realBuildings?.heights?.clearFraction(a, b) ?? 1));
       } else if (!req && was) {
         transit?.setFollow(null);
         lastUnder = false;

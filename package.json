@@ -11,7 +11,8 @@
     "import:city": "node scripts/import-osm.ts",
     "check:planner": "esbuild scripts/checks/planner.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/planner-check.mjs --log-level=warning && node node_modules/.cache/planner-check.mjs",
     "dev:web": "vite",
-    "start": "node --env-file-if-exists=.env server/index.ts"
+    "start": "node --env-file-if-exists=.env server/index.ts",
+    "check:collisions": "esbuild scripts/checks/collisions.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/collisions.mjs --log-level=warning && node node_modules/.cache/collisions.mjs"
   },
   "dependencies": {
     "@preact/signals": "^2.11.4",

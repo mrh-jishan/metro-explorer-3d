@@ -100,3 +100,8 @@ export const journey = computed<Journey | null>(() => journeyOptions.value[Math.
 export interface PerfStats { fps: number; frameMs: number; calls: number; triangles: number; pixelRatio: number }
 export const perfStats = signal<PerfStats | null>(null);
 export const perfExpanded = signal(false);
+
+/** One-shot map commands from UI buttons (handled by MapView). */
+export const mapCommand = signal<{ type: 'overview' | 'zoomIn' | 'zoomOut'; n: number } | null>(null);
+let cmdN = 0;
+export const sendMap = (type: 'overview' | 'zoomIn' | 'zoomOut') => (mapCommand.value = { type, n: ++cmdN });

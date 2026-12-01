@@ -6,7 +6,7 @@ import type { TrainState } from '../sim/network';
 import { cityPack, network } from '../state/city';
 import { busLineIds, freshBuses, freshTrains, liveLines } from '../state/realtime';
 import { advanceSim, period, simTime } from '../state/sim';
-import { baseRoute, go, hiddenLines, hoveredLine, journey, layers, perfStats, selection } from '../state/ui';
+import { baseRoute, go, hiddenLines, hoveredLine, journey, layers, mapCommand, perfStats, selection } from '../state/ui';
 import { rideInfo, rideRequest, rideView, startRide } from '../state/ride';
 
 /**
@@ -65,7 +65,24 @@ export function MapView({ wide }: { wide: boolean }) {
     const ids = hov ? [hov] : j ? j.legs.map((l) => l.line.id) : sel?.kind === 'line' ? [sel.id] : null;
     engine.current?.setFocusLines(ids ? new Set(ids) : null);
   });
+  useSignalEffect(() => {
+    const c = mapCommand.value;
+    if (!c || !engine.current) return;
+    if (c.type === 'overview') engine.current.overview(false);
+    else engine.current.zoomBy(c.type === 'zoomIn' ? 1.6 : 1 / 1.6);
+  });
   useSignalEffect(() => { engine.current?.ride(rideRequest.value); });
+  // Keyboard: + / − zoom, 0 overview (ignored while typing).
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement)?.tagName === 'INPUT' || e.metaKey || e.ctrlKey) return;
+      if (e.key === '+' || e.key === '=') engine.current?.zoomBy(1.6);
+      else if (e.key === '-' || e.key === '_') engine.current?.zoomBy(1 / 1.6);
+      else if (e.key === '0') engine.current?.overview(false);
+    };
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, []);
   useSignalEffect(() => { engine.current?.setRideView(rideView.value); });
   useSignalEffect(() => {
     const v = baseRoute.value.view;
