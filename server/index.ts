@@ -1,0 +1,120 @@
+/**
+ * Metro Explorer server.
+ *   - /api/rt/:city/...  realtime and timetable data (ODPT), key kept server-side
+ *   - everything else    the built app from dist/ (production)
+ *
+ *   node --env-file-if-exists=.env server/index.ts
+ */
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import { gzipSync } from 'node:zlib';
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { extname, join, normalize } from 'node:path';
+import { CONFIG } from './config.ts';
+import { REALTIME_CONFIGS } from './cities/tokyo.ts';
+import { OdptCity } from './odpt/service.ts';
+import { BusNetwork } from './odpt/bus.ts';
+
+const cities = new Map<string, OdptCity>();
+const busNets = new Map<string, BusNetwork[]>();
+for (const [id, cfg] of Object.entries(REALTIME_CONFIGS)) {
+  const network = JSON.parse(readFileSync(`src/cities/${id}/network.json`, 'utf8'));
+  const c = new OdptCity(cfg, network);
+  cities.set(id, c);
+  c.loadStatic().catch((e) => console.error(`[odpt] ${id}: ${e.message}`));
+  setInterval(() => c.loadStatic(true).catch((e) => console.error(`[odpt] refresh ${id}: ${e.message}`)), CONFIG.staticMaxAgeMs).unref();
+  const buses = (cfg.buses ?? []).map((f) => new BusNetwork(f, network.center, network.bounds));
+  busNets.set(id, buses);
+  const loadBuses = () => Promise.all(buses.map((b) => b.load(id).catch((e) => console.error(`[odpt] buses ${id}: ${e.message}`))));
+  loadBuses();
+  setInterval(loadBuses, CONFIG.staticMaxAgeMs).unref();
+}
+
+/** Bus (and other) networks merged into one extra network for the app. */
+function extraNetwork(id: string) {
+  const nets = (busNets.get(id) ?? []).map((b) => b.network).filter((n) => !!n);
+  if (!nets.length) return null;
+  return {
+    fetchedAt: nets.map((n) => n.fetchedAt).sort()[0],
+    operators: nets.flatMap((n) => n.operators),
+    lines: nets.flatMap((n) => n.lines),
+    stations: nets.flatMap((n) => n.stations),
+  };
+}
+
+let currentReq: IncomingMessage | null = null;
+const json = (res: ServerResponse, status: number, body: unknown, maxAge = 0) => {
+  const raw = Buffer.from(JSON.stringify(body));
+  const gzip = raw.length > 2048 && /\bgzip\b/.test(String(currentReq?.headers['accept-encoding'] ?? ''));
+  res.writeHead(status, {
+    'content-type': 'application/json; charset=utf-8',
+    'cache-control': maxAge ? `public, max-age=${maxAge}` : 'no-store',
+    ...(gzip ? { 'content-encoding': 'gzip', vary: 'accept-encoding' } : {}),
+  });
+  res.end(gzip ? gzipSync(raw) : raw);
+};
+
+const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.png': 'image/png', '.woff2': 'font/woff2' };
+
+function serveStatic(path: string, res: ServerResponse) {
+  const root = normalize(CONFIG.distDir);
+  let file = normalize(join(root, decodeURIComponent(path)));
+  if (!file.startsWith(root)) { res.writeHead(403).end(); return; }
+  if (!existsSync(file) || statSync(file).isDirectory()) file = join(root, 'index.html'); // SPA fallback
+  if (!existsSync(file)) { res.writeHead(404).end('Build the app first: npm run build'); return; }
+  const immutable = file.includes(`${root}/assets/`);
+  res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'cache-control': immutable ? 'public, max-age=31536000, immutable' : 'no-cache' });
+  res.end(readFileSync(file));
+}
+
+const server = createServer(async (req, res) => {
+  currentReq = req;
+  const url = new URL(req.url ?? '/', 'http://localhost');
+  const m = url.pathname.match(/^\/api\/rt\/([a-z-]+)\/([a-z]+)(?:\/([^/]+))?\/?$/);
+  if (!m) {
+    if (url.pathname.startsWith('/api/')) return json(res, 404, { error: 'not found' });
+    return serveStatic(url.pathname, res);
+  }
+  const [, cityId, action, arg] = m;
+  const city = cities.get(cityId);
+  if (!city) return json(res, 404, { error: `no realtime data for ${cityId}` });
+  try {
+    switch (action) {
+      case 'status':
+        return json(res, 200, {
+          available: true,
+          keyConfigured: !!CONFIG.odptKey,
+          feeds: city.status(),
+          lineColors: city.lineColors,
+          staticFetchedAt: city.staticFetchedAt,
+          contactEmail: CONFIG.contactEmail,
+        });
+      case 'network': {
+        const extra = extraNetwork(cityId);
+        return extra ? json(res, 200, extra, 600) : json(res, 503, { error: 'bus network still loading' });
+      }
+      case 'buses': {
+        const all = await Promise.all((busNets.get(cityId) ?? []).map((b) => b.live().catch(() => null)));
+        const ok = all.filter((x) => !!x);
+        return json(res, 200, { date: ok.map((x) => x.date).sort().at(-1) ?? '', valid: ok.map((x) => x.valid).filter(Boolean).sort()[0] ?? '', buses: ok.flatMap((x) => x.buses) });
+      }
+      case 'trains':
+        return json(res, 200, await city.trains());
+      case 'alerts':
+        return json(res, 200, await city.alerts());
+      case 'departures':
+        if (!arg) return json(res, 400, { error: 'station required' });
+        return json(res, 200, { ...city.departures(decodeURIComponent(arg)), staticFetchedAt: city.staticFetchedAt }, 20);
+      default:
+        return json(res, 404, { error: 'unknown action' });
+    }
+  } catch (e) {
+    console.error(e);
+    return json(res, 502, { error: (e as Error).message });
+  }
+});
+
+server.listen(CONFIG.port, () => {
+  console.log(`Metro Explorer server on http://localhost:${CONFIG.port}`);
+  console.log(`  ODPT key: ${CONFIG.odptKey ? 'configured' : 'not set (Toei public data only)'}`);
+  if (!CONFIG.contactEmail) console.log('  CONTACT_EMAIL not set: the ODPT guideline requires a contact address in the app.');
+});

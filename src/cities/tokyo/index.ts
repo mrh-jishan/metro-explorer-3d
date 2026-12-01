@@ -1,0 +1,26 @@
+import type { CityPack } from '../../core/types';
+import type { TerrainData } from '../../core/types';
+import { CITY_LIST } from '../index';
+import { LINES, OPERATORS } from './lines';
+import { DESTINATIONS, STATION_GUIDES } from './destinations';
+import { MISSIONS } from './missions';
+import { COSTS } from './costs';
+import network from './network.json';
+import terrain from './terrain.json';
+import plateau from './plateau.json';
+
+const pack: CityPack = {
+  meta: CITY_LIST.find((c) => c.id === 'tokyo')!,
+  operators: OPERATORS,
+  lines: LINES,
+  network: network as unknown as CityPack['network'],
+  terrain: terrain as unknown as TerrainData,
+  destinations: DESTINATIONS,
+  stationGuides: STATION_GUIDES,
+  missions: MISSIONS,
+  costs: COSTS,
+  realBuildings: plateau.tilesets as unknown as CityPack['realBuildings'],
+  home: { center: [35.6812, 139.7400], zoom: 1 },
+};
+
+export default pack;

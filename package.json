@@ -1,0 +1,29 @@
+{
+  "name": "japan-explorer-3d",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "build": "tsc && tsc -p tsconfig.server.json && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc && tsc -p tsconfig.server.json",
+    "import:city": "node scripts/import-osm.ts",
+    "check:planner": "esbuild scripts/checks/planner.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/planner-check.mjs --log-level=warning && node node_modules/.cache/planner-check.mjs",
+    "dev:web": "vite",
+    "start": "node --env-file-if-exists=.env server/index.ts"
+  },
+  "dependencies": {
+    "@preact/signals": "^2.11.4",
+    "3d-tiles-renderer": "^0.4.28",
+    "preact": "^10.29.8",
+    "three": "^0.170.0"
+  },
+  "devDependencies": {
+    "@preact/preset-vite": "^2.10.6",
+    "@types/node": "^24.19.4",
+    "@types/three": "^0.170.0",
+    "typescript": "^5.9.3",
+    "vite": "^6.0.0"
+  }
+}

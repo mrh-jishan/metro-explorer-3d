@@ -1,0 +1,83 @@
+import { useSignalEffect } from '@preact/signals';
+import { useEffect, useRef } from 'preact/hooks';
+import { createEngine, type Engine } from '../engine/engine';
+import { liveTrainStates } from '../sim/live';
+import type { TrainState } from '../sim/network';
+import { cityPack, network } from '../state/city';
+import { busLineIds, freshBuses, freshTrains, liveLines } from '../state/realtime';
+import { advanceSim, period, simTime } from '../state/sim';
+import { baseRoute, go, hiddenLines, hoveredLine, journey, layers, selection } from '../state/ui';
+import { rideInfo, rideRequest, rideView, startRide } from '../state/ride';
+
+/**
+ * Owns the Three.js engine and binds it to the signal stores. The engine
+ * itself knows nothing about Preact or signals.
+ */
+export function MapView({ wide }: { wide: boolean }) {
+  const mapRef = useRef<HTMLDivElement>(null);
+  const labelsRef = useRef<HTMLDivElement>(null);
+  const engine = useRef<Engine | null>(null);
+
+  useEffect(() => {
+    const e = createEngine(mapRef.current!, labelsRef.current!, {
+      onPick: (p) => (p.kind === 'train' ? startRide({ trainId: p.id, line: p.line, dir: p.dir }) : go(p.kind, p.id)),
+      onRide: (info) => (rideInfo.value = info),
+      onFrame: (dt) => {
+        advanceSim(dt);
+        const fresh = freshTrains.peek(), buses = freshBuses.peek(), net = network.peek();
+        let live = null;
+        if ((fresh || buses) && net) {
+          const trains: TrainState[] = [];
+          if (fresh) liveTrainStates(net, fresh, Date.now(), trains);
+          if (buses) liveTrainStates(net, buses, Date.now(), trains);
+          live = { lines: liveLines.peek(), trains };
+        }
+        return { time: simTime(), period: period.peek(), live };
+      },
+    });
+    engine.current = e;
+    return () => { e.dispose(); engine.current = null; };
+  }, []);
+
+  const lastCity = useRef<string | null>(null);
+  useSignalEffect(() => {
+    const pack = cityPack.value, net = network.value;
+    if (!pack || !net) return;
+    busLineIds.value = net.lines.filter((l) => l.mode === 'bus').map((l) => l.id);
+    // Same city re-rendered (e.g. official colours applied): keep the camera.
+    engine.current?.setCity(pack, net, { keepCamera: lastCity.current === pack.meta.id });
+    lastCity.current = pack.meta.id;
+  });
+  useSignalEffect(() => {
+    network.value; // re-apply after a city switch
+    engine.current?.focus(selection.value);
+  });
+  useSignalEffect(() => { network.value; engine.current?.setHiddenLines(hiddenLines.value); });
+  useSignalEffect(() => { network.value; engine.current?.setLayers(layers.value); });
+  useSignalEffect(() => {
+    network.value;
+    engine.current?.setJourney(journey.value);
+  });
+  useSignalEffect(() => {
+    network.value;
+    const j = journey.value, sel = selection.value, hov = hoveredLine.value;
+    const ids = hov ? [hov] : j ? j.legs.map((l) => l.line.id) : sel?.kind === 'line' ? [sel.id] : null;
+    engine.current?.setFocusLines(ids ? new Set(ids) : null);
+  });
+  useSignalEffect(() => { engine.current?.ride(rideRequest.value); });
+  useSignalEffect(() => { engine.current?.setRideView(rideView.value); });
+  useSignalEffect(() => {
+    const v = baseRoute.value.view;
+    const panel = ['station', 'place', 'line', 'plan'].includes(v);
+    const left = v === 'home' || v === 'plan';
+    engine.current?.setViewOffset(!wide ? 0 : v === 'home' ? -230 : v === 'plan' ? -200 : panel && !left ? 210 : 0);
+    if (v === 'home') engine.current?.overview(true);
+  });
+
+  return (
+    <>
+      <div id="map" ref={mapRef} aria-label="Interactive 3D map" />
+      <div id="labels" ref={labelsRef} />
+    </>
+  );
+}

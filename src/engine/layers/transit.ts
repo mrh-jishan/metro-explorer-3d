@@ -1,0 +1,332 @@
+import * as THREE from 'three';
+import { Line2 } from 'three/addons/lines/Line2.js';
+import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
+import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
+import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
+import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
+import type { Period } from '../../core/types';
+import type { XZ } from '../../core/projection';
+import { trainsOn, type Line, type Network, type TrainState } from '../../sim/network';
+import type { Journey } from '../../sim/planner';
+import { M, PathSampler } from '../util';
+import { bus, highSpeedCar, railCar, VehicleBatch } from '../models';
+import { TrackProfile } from '../track';
+
+const MODE_W: Record<string, number> = { metro: 1.4, rail: 1.7, monorail: 1.3, tram: 1, highspeed: 2, bus: 0.8 };
+export const LINE_Y = 0.6;
+const CAR_GAP = 0.06;
+
+/** Real train positions for lines with live data; other lines stay simulated. */
+export interface LiveFrame { lines: ReadonlySet<string>; trains: TrainState[] }
+
+interface LineVis { line: Line; sampler: PathSampler; track: TrackProfile; obj?: Line2; mat?: LineMaterial; casing?: Line2; casingMat?: LineMaterial; y: number }
+
+/** A train as drawn this frame: head-car position and heading (for picking and riding). */
+export interface PlacedTrain { state: TrainState; x: number; y: number; z: number; ang: number; len: number; underground: boolean }
+
+export interface TransitLayer {
+  group: THREE.Group;
+  stationMesh: THREE.InstancedMesh;
+  stationIds: string[];
+  samplers: Record<string, PathSampler>;
+  tracks: Record<string, TrackProfile>;
+  setHidden(hidden: ReadonlySet<string>): void;
+  setFocus(lineIds: ReadonlySet<string> | null): void;
+  setJourney(j: Journey | null): XZ[] | null;
+  setTrainsVisible(v: boolean): void;
+  setBusesVisible(v: boolean): void;
+  /** Ride mode: world-scale tracks, tunnels and full-size trains. */
+  setWorldScale(on: boolean): void;
+  /** Meshes to raycast for train picking, and instance → train lookup. */
+  pickTrain(ray: THREE.Raycaster): PlacedTrain | null;
+  placed: PlacedTrain[];
+  update(t: number, period: Period, ppu: number, res: THREE.Vector2, live?: LiveFrame | null): void;
+}
+
+function lineObject(pts: XZ[], y: number, color: THREE.ColorRepresentation): [Line2, LineMaterial] {
+  const pos: number[] = [];
+  for (const [x, z] of pts) pos.push(x, y, z);
+  const geo = new LineGeometry();
+  geo.setPositions(pos);
+  const mat = new LineMaterial({ color, linewidth: 3, worldUnits: false, transparent: true });
+  const obj = new Line2(geo, mat);
+  obj.computeLineDistances();
+  return [obj, mat];
+}
+
+export function buildTransit(net: Network): TransitLayer {
+  const group = new THREE.Group();
+  const vis: LineVis[] = [];
+  const samplers: Record<string, PathSampler> = {};
+  const tracks: Record<string, TrackProfile> = {};
+
+  const busSegs: number[] = [];
+  let railIndex = 0;
+  net.lines.forEach((l) => {
+    const pts = l.net.path.map(([x, z]) => [x * M, z * M] as XZ);
+    const sampler = new PathSampler(pts);
+    samplers[l.id] = sampler;
+    if (l.mode === 'bus') {
+      // Buses: one merged thin layer instead of hundreds of line objects.
+      const y = LINE_Y - 0.2;
+      for (let k = 0; k < pts.length - 1; k++) busSegs.push(pts[k][0], y, pts[k][1], pts[k + 1][0], y, pts[k + 1][1]);
+      const track = new TrackProfile(l, sampler, y);
+      tracks[l.id] = track;
+      vis.push({ line: l, sampler, track, y });
+      return;
+    }
+    const y = LINE_Y + railIndex++ * 0.015;
+    const track = new TrackProfile(l, sampler, y);
+    tracks[l.id] = track;
+    const [casing, casingMat] = lineObject(pts, y - 0.005, 0xffffff);
+    const [obj, mat] = lineObject(pts, y, l.color);
+    casing.renderOrder = 2;
+    obj.renderOrder = 3;
+    group.add(casing, obj);
+    vis.push({ line: l, sampler, track, obj, mat, casing, casingMat, y });
+  });
+  const visById = new Map(vis.map((v) => [v.line.id, v]));
+  let busMat: LineMaterial | null = null;
+  let busLines: LineSegments2 | null = null;
+  if (busSegs.length) {
+    const g = new LineSegmentsGeometry();
+    g.setPositions(busSegs);
+    busMat = new LineMaterial({ color: 0x3ba55c, linewidth: 1.5, worldUnits: false, transparent: true, opacity: 0.55 });
+    busLines = new LineSegments2(g, busMat);
+    busLines.renderOrder = 1;
+    group.add(busLines);
+  }
+  let busesOn = true;
+  const isBusStop = net.stations.map((s) => s.lines.every((l) => net.line[l]?.mode === 'bus'));
+
+  // Ride-mode track furniture (ballast, rails, tunnels, platforms) built lazily.
+  const rideGroup = new THREE.Group();
+  rideGroup.visible = false;
+  group.add(rideGroup);
+  let rideBuilt = false;
+
+  // Stations: white discs with a dark rim, instanced.
+  const stationIds = net.stations.map((s) => s.id);
+  const discGeo = new THREE.CylinderGeometry(1, 1, 0.5, 20).translate(0, 0.25, 0);
+  const stationMesh = new THREE.InstancedMesh(discGeo, new THREE.MeshLambertMaterial({ color: 0xffffff }), stationIds.length);
+  const rimMesh = new THREE.InstancedMesh(discGeo, new THREE.MeshBasicMaterial({ color: 0x2b3338 }), stationIds.length);
+  stationMesh.renderOrder = rimMesh.renderOrder = 4;
+  group.add(rimMesh, stationMesh);
+  const stationSize = net.stations.map((s, i) => (isBusStop[i] ? 0.4 : s.lines.length >= 4 ? 1.6 : s.lines.length >= 2 ? 1.25 : 1));
+
+  // Vehicles: articulated cars (cab + middle) per model family.
+  const maxCars = net.lines.reduce((a, l) => a + 2 * (Math.ceil(l.prof[0].trip / (Math.min(...Object.values(l.headway)) * 60)) + 2) * (l.cars ?? 8), 0);
+  const vehicles = new THREE.Group();
+  group.add(vehicles);
+  const batches = {
+    railCab: new VehicleBatch(railCar(true), maxCars, vehicles),
+    railMid: new VehicleBatch(railCar(false), maxCars, vehicles),
+    hsCab: new VehicleBatch(highSpeedCar(true), 600, vehicles),
+    hsMid: new VehicleBatch(highSpeedCar(false), 4000, vehicles),
+    bus: new VehicleBatch(bus(), 3000, vehicles),
+  };
+  const all = Object.values(batches);
+  // instance → placed index, per batch
+  const owners = new Map<VehicleBatch, number[]>(all.map((b) => [b, []]));
+
+  // Journey overlay.
+  const journeyGroup = new THREE.Group();
+  group.add(journeyGroup);
+  const journeyMats: LineMaterial[] = [];
+
+  let hidden: ReadonlySet<string> = new Set();
+  let focus: ReadonlySet<string> | null = null;
+  let lastPpu = -1;
+  let world = false;
+  const placed: PlacedTrain[] = [];
+  const trains: TrainState[] = [];
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), s = new THREE.Vector3(), c = new THREE.Color();
+  const up = new THREE.Vector3(0, 1, 0);
+  const a3 = [0, 0, 0], b3 = [0, 0, 0];
+  const dimColor = new THREE.Color(0xdde3e0);
+
+  function layoutStations(ppu: number) {
+    const k = Math.max(0.9, 5 / ppu); // keep ~5 px minimum radius
+    net.stations.forEach((st, i) => {
+      const r = stationSize[i] * k;
+      // Bus stops only when buses are shown and the map is zoomed in.
+      const visible = isBusStop[i] ? busesOn && ppu > 1.6 : st.lines.some((l) => !hidden.has(l));
+      const sc = visible ? 1 : 0;
+      m4.compose(v.set(st.pos[0] * M, LINE_Y + 0.4, st.pos[1] * M), q.identity(), s.set(r * sc, sc, r * sc));
+      stationMesh.setMatrixAt(i, m4);
+      m4.compose(v.set(st.pos[0] * M, LINE_Y + 0.35, st.pos[1] * M), q.identity(), s.set((r + 0.35 * k) * sc, sc, (r + 0.35 * k) * sc));
+      rimMesh.setMatrixAt(i, m4);
+    });
+    stationMesh.instanceMatrix.needsUpdate = rimMesh.instanceMatrix.needsUpdate = true;
+    stationMesh.computeBoundingSphere();
+  }
+
+  function applyVisibility() {
+    for (const lv of vis) {
+      if (!lv.obj || !lv.casing || !lv.mat || !lv.casingMat) continue;
+      const shown = !hidden.has(lv.line.id);
+      lv.obj.visible = lv.casing.visible = shown && !world;
+      const dim = focus && !focus.has(lv.line.id);
+      lv.mat.opacity = dim ? 0.18 : 1;
+      lv.casingMat.opacity = dim ? 0.1 : 0.9;
+    }
+    if (busLines && busMat) { busLines.visible = busesOn && !world; busMat.opacity = focus && ![...focus].some((id) => net.line[id]?.mode === 'bus') ? 0.15 : 0.55; }
+    for (const lv of vis) lv.track.setVisible(!hidden.has(lv.line.id));
+    lastPpu = -1;
+  }
+
+  /**
+   * Places each car of a train at its own point on the track, angled between
+   * its two bogies, so trains bend smoothly round curves.
+   */
+  function placeTrain(tr: TrainState, k: number) {
+    const lv = visById.get(tr.line.id);
+    if (!lv) return;
+    const l = tr.line;
+    const isBus = l.mode === 'bus';
+    const hs = l.mode === 'highspeed';
+    const cab = isBus ? batches.bus : hs ? batches.hsCab : batches.railCab;
+    const mid = isBus ? batches.bus : hs ? batches.hsMid : batches.railMid;
+    const carLen = cab.model.length;
+    const nCars = isBus ? 1 : Math.min(l.cars ?? 8, 16);
+    const L = lv.sampler.length;
+    const sign = tr.dir === 0 ? 1 : -1; // travel direction along the chainage
+    const side = (tr.dir ? -0.5 : 0.5) * Math.min(k, 2.5) * (isBus ? 0.6 : 1);
+    const dim = !!focus && !focus.has(l.id);
+    c.set(isBus ? '#3BA55C' : l.color);
+    if (dim) c.lerp(dimColor, 0.8);
+    const headD = tr.d * M;
+    let headInfo: PlacedTrain | null = null;
+    for (let i = 0; i < nCars; i++) {
+      const front = headD - sign * i * (carLen + CAR_GAP);
+      const back = front - sign * carLen;
+      const wrap = (d: number) => (l.loop ? ((d % L) + L) % L : Math.max(0, Math.min(L, d)));
+      lv.sampler.at(wrap(front), a3);
+      lv.sampler.at(wrap(back), b3);
+      // Heading points from the rear bogie to the front bogie.
+      let dx = a3[0] - b3[0], dz = a3[1] - b3[1];
+      if (Math.abs(dx) + Math.abs(dz) < 1e-6) { dx = Math.cos(a3[2]) * sign; dz = -Math.sin(a3[2]) * sign; }
+      const ang = Math.atan2(-dz, dx);
+      const cx = (a3[0] + b3[0]) / 2, cz = (a3[1] + b3[1]) / 2;
+      const nx = Math.sin(a3[2]), nz = Math.cos(a3[2]); // perpendicular to the track tangent
+      const y = lv.track.yAt(wrap((front + back) / 2)) + (world ? 0 : 0.1);
+      v.set(cx + nx * side, y, cz + nz * side);
+      // Rear cab car faces backwards.
+      const isHead = i === 0, isTail = i === nCars - 1 && nCars > 1;
+      q.setFromAxisAngle(up, isTail ? ang + Math.PI : ang);
+      const ks = world ? 1 : k;
+      m4.compose(v, q, s.set(world ? 1 : Math.min(k, 1.15), ks, ks));
+      const batch = isHead || isTail ? cab : mid;
+      const idx = batch.push(m4, c);
+      if (idx >= 0) owners.get(batch)![idx] = placed.length;
+      if (isHead) headInfo = { state: tr, x: v.x, y, z: v.z, ang, len: carLen, underground: lv.track.undergroundAt(wrap(headD)) };
+    }
+    if (headInfo) placed.push(headInfo);
+  }
+
+  return {
+    group,
+    stationMesh,
+    stationIds,
+    samplers,
+    tracks,
+    placed,
+    setHidden(h) { hidden = h; applyVisibility(); },
+    setFocus(f) { focus = f; applyVisibility(); },
+    setTrainsVisible(on) { vehicles.visible = on; },
+    setBusesVisible(on) { busesOn = on; applyVisibility(); },
+    setWorldScale(on) {
+      if (on === world) return;
+      world = on;
+      if (on && !rideBuilt) {
+        for (const lv of vis) if (lv.line.mode !== 'bus') rideGroup.add(lv.track.buildRideMeshes(net));
+        rideBuilt = true;
+      }
+      rideGroup.visible = on;
+      for (const lv of vis) lv.track.setWorld(on);
+      stationMesh.visible = rimMesh.visible = !on;
+      for (const m of journeyMats) { m.worldUnits = on; m.needsUpdate = true; }
+      journeyGroup.visible = !on;
+      applyVisibility();
+    },
+    pickTrain(ray) {
+      if (!vehicles.visible) return null;
+      for (const b of all) {
+        for (const mesh of [b.livery, b.neutral]) {
+          const hit = ray.intersectObject(mesh, false)[0];
+          if (hit?.instanceId !== undefined) {
+            const p = placed[owners.get(b)![hit.instanceId]];
+            if (p) return p;
+          }
+        }
+      }
+      return null;
+    },
+    setJourney(j) {
+      journeyGroup.clear();
+      journeyMats.splice(0).forEach((m) => m.dispose());
+      if (!j) return null;
+      const allPts: XZ[] = [];
+      for (const leg of j.legs) {
+        const l = leg.line;
+        const sampler = samplers[l.id];
+        if (!sampler) continue;
+        const stops = l.net.stops;
+        const idxOf = (id: string) => stops.findIndex((x) => x.station === id);
+        const pts: XZ[] = [];
+        for (let i = 0; i < leg.stops.length - 1; i++) {
+          const ia = idxOf(leg.stops[i]), ib = idxOf(leg.stops[i + 1]);
+          if (ia < 0 || ib < 0) continue;
+          const a = stops[ia].d * M, b = stops[ib].d * M;
+          const L = sampler.length;
+          let seg: XZ[];
+          if (l.loop && Math.abs(b - a) > L / 2) {
+            seg = a > b ? [...sampler.slice(a, L), ...sampler.slice(0, b)] : [...sampler.slice(a, 0), ...sampler.slice(L, b)];
+          } else seg = sampler.slice(a, b);
+          pts.push(...seg);
+        }
+        if (pts.length < 2) continue;
+        allPts.push(...pts);
+        const [cas, cmat] = lineObject(pts, LINE_Y + 0.9, 0xffffff);
+        const [obj, mat] = lineObject(pts, LINE_Y + 1, l.mode === 'bus' ? '#3BA55C' : l.color);
+        cas.renderOrder = 6; obj.renderOrder = 7;
+        journeyGroup.add(cas, obj);
+        journeyMats.push(cmat, mat);
+        cmat.userData.casing = true;
+      }
+      lastPpu = -1;
+      return allPts;
+    },
+    update(t, period, ppu, res, live) {
+      if (ppu !== lastPpu) {
+        const base = Math.max(3.5, Math.min(10, 1.3 * ppu));
+        for (const lv of vis) {
+          if (!lv.mat || !lv.casingMat) continue;
+          const w = MODE_W[lv.line.mode] / 1.4;
+          lv.mat.linewidth = base * w * (focus?.has(lv.line.id) ? 1.7 : 1);
+          lv.casingMat.linewidth = lv.mat.linewidth + 2;
+          lv.mat.resolution.copy(res);
+          lv.casingMat.resolution.copy(res);
+        }
+        if (busMat) { busMat.linewidth = Math.max(1.2, Math.min(4, 0.6 * ppu)); busMat.resolution.copy(res); }
+        for (const m of journeyMats) {
+          m.linewidth = m.userData.casing ? base * 2.2 + 4 : base * 2.2;
+          m.resolution.copy(res);
+        }
+        layoutStations(ppu);
+        lastPpu = ppu;
+      }
+      placed.length = 0;
+      all.forEach((b) => b.begin());
+      if (vehicles.visible) {
+        trains.length = 0;
+        const showBus = (l: Line) => l.mode !== 'bus' || (busesOn && ppu > 0.9);
+        for (const lv of vis) if (!hidden.has(lv.line.id) && !live?.lines.has(lv.line.id) && showBus(lv.line)) trainsOn(lv.line, t, period, trains);
+        if (live) for (const tr of live.trains) if (!hidden.has(tr.line.id) && showBus(tr.line)) trains.push(tr);
+        const k = Math.max(1, 2.6 / (0.3 * ppu)); // keep trains a few pixels wide when zoomed out
+        for (const tr of trains) placeTrain(tr, k);
+      }
+      all.forEach((b) => b.end());
+    },
+  };
+}

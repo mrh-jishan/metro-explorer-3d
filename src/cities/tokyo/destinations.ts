@@ -1,0 +1,176 @@
+import type { Destination, StationGuide } from '../../core/types';
+
+// Major destinations with real coordinates. `model` picks a reusable
+// archetype from src/engine/archetypes.ts; ~1 archetype unit = 10 m.
+export const DESTINATIONS: Destination[] = [
+  {
+    id: 'tokyo-tower', name: 'Tokyo Tower', nameLocal: '東京タワー', kind: 'tower', pos: [35.65858, 139.74543], radius: 90, height: 333,
+    model: { archetype: 'lattice-tower', scale: 2, params: { color: '#d8473a', bands: '#f6f6f2' } },
+    blurb: 'A 333 m orange-and-white communications tower from 1958. The Main Deck at 150 m looks out over the bay and, on clear winter mornings, Mt. Fuji.',
+    facts: { 'Nearest station': 'Akabanebashi (Ōedo Line), 5 min walk', Entry: 'Main Deck ≈ ¥1,200 to ¥1,500', 'Time needed': '1 to 1.5 hours' },
+    tips: ['Zōjō-ji temple next door is free and frames the tower beautifully.', 'The tower is lit up every evening, with special colours for events.'],
+  },
+  {
+    id: 'skytree', name: 'Tokyo Skytree', nameLocal: '東京スカイツリー', kind: 'tower', pos: [35.71006, 139.8107], radius: 120, height: 634,
+    model: { archetype: 'needle-tower', scale: 2.6 },
+    blurb: 'At 634 m, the tallest tower in the world. Its decks at 350 m and 450 m look over the whole Kantō plain.',
+    facts: { 'Nearest station': 'Tokyo Skytree / Oshiage', Entry: '≈ ¥2,000 to ¥3,500 depending on day and deck', 'Time needed': '1.5 to 2 hours' },
+    tips: ['Buy timed tickets online to skip the queue.', 'Combine it with Asakusa: about a 20-minute walk across the Sumida River.'],
+  },
+  {
+    id: 'sensoji', name: 'Sensō-ji Temple', nameLocal: '浅草寺', kind: 'temple', pos: [35.71477, 139.79665], radius: 140, height: 50,
+    model: { archetype: 'temple-complex', scale: 1.6 },
+    blurb: 'Tokyo\'s oldest temple, founded in 628. Walk through the giant red lantern of Kaminarimon, past the snack stalls of Nakamise-dōri, to the main hall.',
+    facts: { 'Nearest station': 'Asakusa (Ginza & Asakusa lines)', Entry: 'Free, omikuji fortune ≈ ¥100', 'Best time': 'Early morning or after dark' },
+    tips: ['This is a Buddhist temple: bow and pray quietly, without clapping.', 'Waft the incense smoke over yourself for good health.', 'Bad fortune? Tie it to the rack and leave the bad luck behind.'],
+    missions: ['shrine'],
+  },
+  {
+    id: 'meiji', name: 'Meiji Jingū', nameLocal: '明治神宮', kind: 'shrine', pos: [35.67639, 139.69933], radius: 120, height: 25,
+    model: { archetype: 'shrine', scale: 1.6 },
+    blurb: 'A Shinto shrine in a 70-hectare forest planted by hand, dedicated to Emperor Meiji and Empress Shōken. Step through the giant torii and the city noise disappears.',
+    facts: { 'Nearest station': 'Harajuku (JR), Meiji-jingūmae (subway)', Entry: 'Free', 'Time needed': '1 hour' },
+    tips: ['Bow once at the torii and walk along the sides of the path. The centre is for the kami.', 'Purify your hands and mouth at the temizuya before praying.', 'Write a wish on an ema (wooden plaque).'],
+    missions: ['shrine'],
+  },
+  {
+    id: 'palace', name: 'Imperial Palace', nameLocal: '皇居', kind: 'sight', pos: [35.6852, 139.7528], radius: 260, height: 40,
+    model: { archetype: 'castle-keep', scale: 2.4 },
+    blurb: 'The Emperor\'s residence on the site of Edo Castle, ringed by moats and stone walls. The East Gardens are open to the public.',
+    facts: { 'Nearest station': 'Ōtemachi, or Tokyo Station (10 min walk)', Entry: 'East Gardens free (usually closed Mon & Fri)', 'Best time': 'Late March for cherry blossoms at Chidorigafuchi' },
+    tips: ['The 5 km loop around the moat is Tokyo\'s favourite jogging route.', 'Free guided palace-ground tours can be booked online.'],
+  },
+  {
+    id: 'shibuya-crossing', name: 'Shibuya Crossing', nameLocal: '渋谷スクランブル交差点', kind: 'district', pos: [35.65949, 139.70054], radius: 130, height: 60,
+    model: { archetype: 'scramble-crossing', scale: 1.4 },
+    blurb: 'The famous scramble. Every light stops all cars and sends a few thousand people across in every direction at once. Hachikō waits on the station side.',
+    facts: { 'Nearest station': 'Shibuya, Hachikō Exit', Entry: 'Free, Shibuya Sky rooftop ≈ ¥2,500+ (book ahead)', 'Best time': 'After dark on a Friday or Saturday' },
+    tips: ['Look, but don\'t stop in the middle. The light changes quickly.', 'Watch from above at Shibuya Sky or the cafés facing the crossing.'],
+  },
+  {
+    id: 'tmg', name: 'Tokyo Metropolitan Gov\'t Building', nameLocal: '東京都庁', kind: 'sight', pos: [35.68956, 139.69172], radius: 110, height: 243,
+    model: { archetype: 'twin-tower', scale: 1.4 },
+    blurb: 'Twin towers with free observation decks 202 m up, one of the best free views in Tokyo.',
+    facts: { 'Nearest station': 'Tochōmae (Ōedo), or Shinjuku West Exit (10 min)', Entry: 'Free', 'Time needed': '45 min' },
+    tips: ['A projection-mapping show runs on the facade in the evenings.', 'Security checks bags at the entrance, so keep luggage small.'],
+    missions: ['shinjuku-exit'],
+  },
+  {
+    id: 'omoide', name: 'Omoide Yokochō', nameLocal: '思い出横丁', kind: 'food', pos: [35.69303, 139.69957], radius: 50, height: 10,
+    model: { archetype: 'food-alley', scale: 0.9, rotation: 0.4 },
+    blurb: 'A smoky lane of tiny yakitori and ramen counters right beside Shinjuku\'s West Exit, with somewhere between 6 and 10 seats per shop.',
+    facts: { 'Nearest station': 'Shinjuku West Exit, 2 min', Budget: '≈ ¥1,500 to ¥4,000 per person', 'Good to know': 'Some bars add a small seating charge (otōshi)' },
+    tips: ['Look for picture menus or an English sign at the door.', 'Pay cash. Many stalls don\'t take cards.'],
+    missions: ['restaurant'],
+  },
+  {
+    id: 'tsukiji', name: 'Tsukiji Outer Market', nameLocal: '築地場外市場', kind: 'food', pos: [35.66541, 139.77064], radius: 90, height: 10,
+    model: { archetype: 'food-alley', scale: 1.2, rotation: -0.6 },
+    blurb: 'Hundreds of stalls selling the freshest sushi, tamagoyaki, grilled scallops and kitchen knives. The inner wholesale market moved to Toyosu in 2018.',
+    facts: { 'Nearest station': 'Tsukiji (Hibiya), Tsukijishijō (Ōedo)', Budget: '≈ ¥2,000 to ¥5,000 for a grazing breakfast', 'Best time': '7:00 to 11:00, many stalls close early afternoon' },
+    tips: ['Eat at the stall where you buy. Walking while eating is frowned upon.', 'Many shops close on Sundays and Wednesdays.'],
+    missions: ['restaurant'],
+  },
+  {
+    id: 'akihabara', name: 'Akihabara Electric Town', nameLocal: '秋葉原電気街', kind: 'shopping', pos: [35.69983, 139.77138], radius: 110, height: 50,
+    model: { archetype: 'neon-district', scale: 1.4 },
+    blurb: 'Anime, manga, retro games, electronics and multi-floor arcades.',
+    facts: { 'Nearest station': 'Akihabara (Yamanote, Hibiya, Tsukuba Express)', Budget: 'Window-shopping is free', 'Best time': 'Sunday afternoons (the main street is often car-free)' },
+    tips: ['Duty-free shops need your passport for tax-free purchases.', 'Upper floors often hold the best second-hand finds.'],
+  },
+  {
+    id: 'ginza', name: 'Ginza', nameLocal: '銀座', kind: 'shopping', pos: [35.67165, 139.76503], radius: 110, height: 60,
+    model: { archetype: 'neon-district', scale: 1.4, params: { palette: 'gold' } },
+    blurb: 'Tokyo\'s most elegant shopping street, with flagship stores, department-store food halls and the Kabuki-za theatre.',
+    facts: { 'Nearest station': 'Ginza (Ginza, Marunouchi, Hibiya lines)', Budget: 'From free window-shopping to luxury', 'Best time': 'Weekend afternoons, when Chūō-dōri becomes pedestrian-only' },
+    tips: ['Visit a depachika (department-store basement food hall) for beautiful snacks.', 'Single-act kabuki tickets at Kabuki-za are a cheap way to try kabuki.'],
+  },
+  {
+    id: 'tokyo-dome', name: 'Tokyo Dome City', nameLocal: '東京ドームシティ', kind: 'sight', pos: [35.70563, 139.75186], radius: 130, height: 56,
+    model: { archetype: 'dome-stadium', scale: 1.6 },
+    blurb: 'Home of the Yomiuri Giants baseball team, plus a roller coaster that loops through a building.',
+    facts: { 'Nearest station': 'Suidōbashi (JR, Mita), Kōrakuen (Marunouchi, Namboku)', Entry: 'Baseball tickets ≈ ¥2,000+' },
+    tips: ['A Japanese baseball game is a great cultural experience: the cheering sections never stop.'],
+  },
+  {
+    id: 'rainbow-bridge', name: 'Rainbow Bridge', nameLocal: 'レインボーブリッジ', kind: 'sight', pos: [35.63646, 139.76323], radius: 60, height: 126,
+    model: { archetype: 'suspension-bridge', scale: 1.8, rotation: 0.95 },
+    blurb: 'A 798 m suspension bridge to Odaiba, lit up every night. You can walk across it on the free promenade.',
+    facts: { 'Nearest station': 'Shibaura-futō (Yurikamome)', Entry: 'Promenade free (closed some Mondays)', 'Time needed': '30 to 40 min to walk across' },
+    tips: ['Ride the Yurikamome in the front car for the best view over the bridge loop.'],
+  },
+  {
+    id: 'roppongi-hills', name: 'Roppongi Hills', nameLocal: '六本木ヒルズ', kind: 'sight', pos: [35.66047, 139.72925], radius: 100, height: 238,
+    model: { archetype: 'skyscraper', scale: 1, params: { height: 23.8, width: 7, color: '#9fb4c2', crown: true } },
+    blurb: 'A city within a city: the Mori Tower holds an art museum and the Tokyo City View observation deck.',
+    facts: { 'Nearest station': 'Roppongi (Hibiya, Ōedo)', Entry: 'Tokyo City View ≈ ¥2,000+', 'Best time': 'Sunset' },
+    tips: ['The Mori Art Museum is open late, often until 22:00.'],
+  },
+  {
+    id: 'tokyo-station-building', name: 'Tokyo Station Marunouchi Building', nameLocal: '東京駅丸の内駅舎', kind: 'sight', pos: [35.68124, 139.76515], radius: 180, height: 46,
+    model: { archetype: 'heritage-station', scale: 2.2 },
+    blurb: 'The red-brick station building from 1914, restored to its original domes in 2012.',
+    facts: { 'Nearest station': 'Tokyo', Entry: 'Free', 'Time needed': '20 min' },
+    tips: ['Look up inside the domes: the restored ceilings feature eagles and zodiac animals.', 'The KITTE rooftop garden opposite has a free view of the building.'],
+    missions: ['shinkansen', 'luggage'],
+  },
+  {
+    id: 'haneda', name: 'Haneda Airport', nameLocal: '羽田空港', kind: 'airport', pos: [35.54936, 139.77984], radius: 900, height: 40,
+    model: { archetype: 'airport', scale: 6, params: { big: true } },
+    blurb: 'The closest airport to the city: 15 to 30 minutes to central Tokyo by train.',
+    facts: { 'To the city': 'Keikyū to Shinagawa ≈ ¥330, Monorail to Hamamatsuchō ≈ ¥520', Taxi: 'Fixed fares to central Tokyo ≈ ¥7,000 to ¥10,000' },
+    tips: ['Landing late? Trains stop around midnight, so check the last train.', 'Pick up a Welcome Suica or set up a mobile Suica on arrival.'],
+    missions: ['narita-arrival', 'suica'],
+  },
+  {
+    id: 'narita', name: 'Narita Airport', nameLocal: '成田空港', kind: 'airport', pos: [35.772, 140.3929], radius: 0, height: 0, offMap: true,
+    model: { archetype: 'airport', scale: 4 },
+    blurb: 'Tokyo\'s main international airport, about 60 km east of the city. Plan your transfer before you land.',
+    facts: { 'Skyliner to Ueno': '≈ ¥2,580, about 45 min', 'Narita Express to Tokyo': '≈ ¥3,000+, about 55 min', 'Budget option': 'Access Express or bus ≈ ¥1,300 to ¥1,500, 60 to 90 min' },
+    tips: ['Fill in Visit Japan Web before your flight to get immigration and customs QR codes.', 'Withdraw cash at 7-Eleven or Japan Post ATMs, which accept foreign cards.'],
+    missions: ['narita-arrival', 'suica', 'luggage'],
+  },
+];
+
+// Tourist notes for key stations, keyed by the importer's station ids.
+export const STATION_GUIDES: Record<string, StationGuide> = {
+  shinjuku: {
+    blurb: 'The busiest railway station in the world, with millions of passengers a day and well over 100 exits. Practise before you go.',
+    tips: ['Choose your exit before you pass the ticket gates.', 'Yellow signs mean exits. Line colours lead to platforms.'],
+    exits: [
+      { name: 'West Exit', nameLocal: '西口', to: 'Skyscrapers, Metropolitan Gov\'t Building, Omoide Yokochō' },
+      { name: 'East Exit', nameLocal: '東口', to: 'Kabukichō, Shinjuku-dōri shopping' },
+      { name: 'South Exit', nameLocal: '南口', to: 'Kōshū-kaidō Avenue, Shinjuku Gyoen (10 min)' },
+      { name: 'New South Exit', nameLocal: '新南改札', to: 'Busta Shinjuku highway bus terminal, Takashimaya' },
+    ],
+    missions: ['shinjuku-exit', 'suica'],
+  },
+  tokyo: {
+    blurb: 'Starting point for every Shinkansen to Kyoto, Osaka, Tōhoku and beyond. The Marunouchi side faces the Imperial Palace.',
+    tips: ['Buy an ekiben (station bento) before boarding the Shinkansen.', 'Coin lockers near the Shinkansen gates fill up by mid-morning.'],
+    exits: [
+      { name: 'Marunouchi Exit', nameLocal: '丸の内口', to: 'Imperial Palace, KITTE, red-brick station building' },
+      { name: 'Yaesu Exit', nameLocal: '八重洲口', to: 'Shinkansen side, highway buses, Tokyo Character Street' },
+    ],
+    missions: ['shinkansen', 'luggage', 'suica'],
+  },
+  shibuya: {
+    blurb: 'A maze of lines, constantly being rebuilt. The Hachikō Exit puts you right at the scramble crossing.',
+    tips: ['The Ginza Line platform is on the 3rd floor: the "subway" is above ground here.'],
+    exits: [{ name: 'Hachikō Exit', nameLocal: 'ハチ公口', to: 'Scramble crossing, Hachikō statue' }],
+    missions: ['suica'],
+  },
+  ueno: {
+    blurb: 'Gateway to Ueno Park\'s museums and zoo and the Ameyoko market. The Skyliner from Narita arrives at Keisei-Ueno across the street.',
+    tips: ['Keisei-Ueno and JR Ueno are different stations, about 3 minutes apart on foot.'],
+    missions: ['narita-arrival'],
+  },
+  shinagawa: {
+    blurb: 'Every Tōkaidō Shinkansen stops here, and the Keikyū Line reaches Haneda in about 15 minutes.',
+    missions: ['shinkansen'],
+  },
+  asakusa: { blurb: 'Sensō-ji, Nakamise-dōri and river cruises. The Ginza and Asakusa lines stop here.', missions: ['shrine'] },
+  harajuku: { blurb: 'Takeshita-dōri street fashion on one side, the forest of Meiji Jingū on the other.', missions: ['shrine'] },
+  akihabara: { blurb: 'Electric Town: electronics, anime and arcades.' },
+  ikebukuro: { blurb: 'A northern hub with Sunshine City. Locals say "Seibu is East, Tōbu is West", which feels backwards but is true.' },
+};

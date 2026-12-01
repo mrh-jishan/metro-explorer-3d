@@ -1,0 +1,202 @@
+import * as THREE from 'three';
+import type { Network, TrainInfo } from '../sim/network';
+import type { PlacedTrain } from './layers/transit';
+import { M } from './util';
+
+export type RideView = 'cab' | 'chase' | 'aerial';
+
+/** What to ride: a specific train, or the next train on a line/direction at a station. */
+export interface RideRequest { trainId?: string; line: string; dir: 0 | 1; boardAt?: string }
+
+export interface RideInfo {
+  status: 'riding' | 'searching' | 'updating' | 'no-train';
+  trainId: string;
+  line: string;
+  dir: 0 | 1;
+  /** Chainage along the line, metres. */
+  d: number;
+  /** World position (units) and heading of the train. */
+  x: number;
+  z: number;
+  heading: number;
+  speedKmh: number;
+  atStation: string | null;
+  underground: boolean;
+  next: { station: string; distM: number } | null;
+  info?: TrainInfo;
+}
+
+const STOP_TOL_M = 20;
+
+/**
+ * Follows one train with a perspective camera. Trains are matched by id each
+ * frame; if the id disappears (e.g. a simulated timetable changes period),
+ * the nearest train on the same line and direction takes over.
+ */
+export class RideController {
+  readonly camera: THREE.PerspectiveCamera;
+  view: RideView = 'chase';
+  private req: RideRequest | null = null;
+  private trainId: string | null = null;
+  private last = { x: 0, z: 0, ang: 0, init: false };
+  private lostFor = 0;
+  private speed = { d: 0, t: 0, kmh: 0, init: false };
+  /** User look-around offsets (radians), from dragging. */
+  yaw = 0;
+  pitch = 0;
+  private smoothPos = new THREE.Vector3();
+  private smoothLook = new THREE.Vector3();
+  private wasUnder = false;
+
+  constructor() {
+    this.camera = new THREE.PerspectiveCamera(55, 1, 0.3, 4000);
+  }
+
+  get active() { return !!this.req; }
+
+  start(req: RideRequest | null) {
+    this.req = req;
+    this.trainId = req?.trainId ?? null;
+    this.last.init = false;
+    this.speed.init = false;
+    this.lostFor = 0;
+    this.yaw = this.pitch = 0;
+  }
+
+  resize(aspect: number) {
+    this.camera.aspect = aspect;
+    this.camera.updateProjectionMatrix();
+  }
+
+  /** Directional distance from chainage d to a stop at stopD (metres ahead). */
+  private ahead(net: Network, line: string, dir: 0 | 1, d: number, stopD: number): number {
+    const l = net.line[line];
+    const raw = dir === 0 ? stopD - d : d - stopD;
+    return l.loop ? ((raw % l.net.length) + l.net.length) % l.net.length : raw;
+  }
+
+  private pick(net: Network, placed: PlacedTrain[]): PlacedTrain | null {
+    const req = this.req!;
+    if (this.trainId) {
+      const hit = placed.find((p) => p.state.id === this.trainId);
+      if (hit) return hit;
+    }
+    const same = placed.filter((p) => p.state.line.id === req.line && p.state.dir === req.dir);
+    if (!same.length) return null;
+    let best: PlacedTrain | null = null;
+    if (!this.last.init && req.boardAt) {
+      // The next train that will reach the boarding station.
+      const stop = net.line[req.line]?.net.stops.find((s) => s.station === req.boardAt);
+      if (stop) {
+        let bestAhead = Infinity;
+        for (const p of same) {
+          const a = this.ahead(net, req.line, req.dir, p.state.d, stop.d);
+          if (a >= -STOP_TOL_M && a < bestAhead) { bestAhead = a; best = p; }
+        }
+      }
+    }
+    if (!best) {
+      // Continue with the train nearest to where we were (or any train on the line).
+      let bestDist = Infinity;
+      for (const p of same) {
+        const dd = this.last.init ? Math.hypot(p.x - this.last.x, p.z - this.last.z) : 0;
+        if (dd < bestDist) { bestDist = dd; best = p; }
+      }
+    }
+    if (best) this.trainId = best.state.id;
+    return best;
+  }
+
+  /** Per-frame update. Returns telemetry for the HUD. */
+  update(net: Network, placed: PlacedTrain[], simTime: number, dt: number): RideInfo | null {
+    if (!this.req) return null;
+    const req = this.req;
+    const tr = this.pick(net, placed);
+    if (!tr) {
+      this.lostFor += dt;
+      // Live feeds can briefly drop a vehicle between snapshots: wait longer before giving up.
+      // Live feeds have gaps between valid snapshots: hold position rather than give up.
+      return { status: this.lostFor > (this.trainId?.startsWith('odpt.') ? 45 : 2) ? 'no-train' : this.last.init ? 'updating' : 'searching', trainId: '', line: req.line, dir: req.dir, d: 0, x: this.last.x, z: this.last.z, heading: this.last.ang, speedKmh: 0, atStation: null, underground: false, next: null };
+    }
+    this.lostFor = 0;
+
+    // Smooth position/heading (handles angle wrap).
+    if (!this.last.init) { this.last = { x: tr.x, z: tr.z, ang: tr.ang, init: true }; }
+    let da = tr.ang - this.last.ang;
+    while (da > Math.PI) da -= Math.PI * 2;
+    while (da < -Math.PI) da += Math.PI * 2;
+    const k = 1 - Math.exp(-dt * 6);
+    this.last.ang += da * (1 - Math.exp(-dt * 3));
+    this.last.x += (tr.x - this.last.x) * k;
+    this.last.z += (tr.z - this.last.z) * k;
+
+    // Camera
+    const fwd = new THREE.Vector3(Math.cos(this.last.ang), 0, -Math.sin(this.last.ang));
+    const side = new THREE.Vector3(fwd.z, 0, -fwd.x);
+    const base = new THREE.Vector3(this.last.x, tr.y, this.last.z);
+    let eye: THREE.Vector3, look: THREE.Vector3;
+    const under = tr.underground;
+    if (this.view === 'cab') {
+      eye = base.clone().addScaledVector(fwd, tr.len / 2 + 1.6).add(new THREE.Vector3(0, 0.45, 0));
+      look = eye.clone().addScaledVector(fwd, 50);
+    } else if (this.view === 'chase' && under) {
+      // Inside the tunnel: low and close behind the train.
+      eye = base.clone().addScaledVector(fwd, -(tr.len / 2 + 4.5)).add(new THREE.Vector3(0, 0.62, 0));
+      look = base.clone().addScaledVector(fwd, 12).add(new THREE.Vector3(0, 0.3, 0));
+    } else if (this.view === 'chase') {
+      eye = base.clone().addScaledVector(fwd, -(tr.len / 2 + 22)).add(new THREE.Vector3(0, 8, 0));
+      look = base.clone().addScaledVector(fwd, 30).add(new THREE.Vector3(0, 1, 0));
+    } else {
+      eye = base.clone().addScaledVector(fwd, -80).addScaledVector(side, 35).add(new THREE.Vector3(0, 75, 0));
+      look = base.clone();
+    }
+    // Look-around: rotate the look direction around the eye.
+    const dirV = look.clone().sub(eye);
+    dirV.applyAxisAngle(new THREE.Vector3(0, 1, 0), this.yaw);
+    const right = new THREE.Vector3().crossVectors(dirV, new THREE.Vector3(0, 1, 0)).normalize();
+    dirV.applyAxisAngle(right, this.pitch);
+    look = eye.clone().add(dirV);
+    // Snap when crossing a portal so the camera never sits inside the ground.
+    const ck = this.view === 'cab' || under !== this.wasUnder ? 1 : 1 - Math.exp(-dt * 5);
+    this.wasUnder = under;
+    if (!this.smoothPos.lengthSq()) { this.smoothPos.copy(eye); this.smoothLook.copy(look); }
+    this.smoothPos.lerp(eye, ck);
+    this.smoothLook.lerp(look, ck);
+    this.camera.position.copy(this.smoothPos);
+    this.camera.lookAt(this.smoothLook);
+
+    // Speed from chainage change per simulated second.
+    const l = tr.state.line;
+    if (!this.speed.init || this.speed.d === undefined) this.speed = { d: tr.state.d, t: simTime, kmh: 0, init: true };
+    const dts = simTime - this.speed.t;
+    if (dts >= 1 || dts < 0) {
+      let dd = Math.abs(tr.state.d - this.speed.d);
+      if (l.loop && dd > l.net.length / 2) dd = l.net.length - dd;
+      const kmh = dts > 0 ? (dd / dts) * 3.6 : 0;
+      this.speed = { d: tr.state.d, t: simTime, kmh: this.speed.kmh * 0.5 + Math.min(kmh, 300) * 0.5, init: true };
+    }
+
+    // Station context
+    let atStation: string | null = null;
+    let next: RideInfo['next'] = null;
+    let bestAhead = Infinity;
+    for (const s of l.net.stops) {
+      if (Math.abs(s.d - tr.state.d) < STOP_TOL_M) atStation = s.station;
+      const a = this.ahead(net, l.id, tr.state.dir, tr.state.d, s.d);
+      if (a > STOP_TOL_M && a < bestAhead) { bestAhead = a; next = { station: s.station, distM: a }; }
+    }
+    return {
+      status: 'riding', trainId: tr.state.id, line: l.id, dir: tr.state.dir, d: tr.state.d,
+      x: this.last.x, z: this.last.z, heading: this.last.ang,
+      speedKmh: atStation ? 0 : this.speed.kmh, atStation, underground: tr.underground, next, info: tr.state.info,
+    };
+  }
+
+  /** World position of the camera target for shadows/labels. */
+  focusPoint(out: THREE.Vector3) {
+    return out.set(this.last.x, 0, this.last.z);
+  }
+}
+
+/** Distance between two world points, in metres. */
+export const metres = (ax: number, az: number, bx: number, bz: number) => Math.hypot(ax - bx, az - bz) / M;
