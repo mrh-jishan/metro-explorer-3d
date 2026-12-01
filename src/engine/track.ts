@@ -60,13 +60,18 @@ export class TrackProfile {
     } else {
       tunnels = (net.tunnels ?? []).map(([a, b]) => [a * M, b * M] as Interval);
     }
-    // Close small gaps (< 300 m) between tunnel pieces.
-    tunnels = merge(tunnels).reduce<Interval[]>((acc, iv) => {
-      const last = acc[acc.length - 1];
-      if (last && iv[0] - last[1] < 30) last[1] = iv[1]; else acc.push([iv[0], iv[1]]);
-      return acc;
-    }, []);
-    this.tunnels = tunnels.filter(([a, b]) => b - a > 3);
+    if (line.mode === 'metro') {
+      // Close small gaps (< 300 m) between tunnel pieces.
+      tunnels = merge(tunnels).reduce<Interval[]>((acc, iv) => {
+        const last = acc[acc.length - 1];
+        if (last && iv[0] - last[1] < 30) last[1] = iv[1]; else acc.push([iv[0], iv[1]]);
+        return acc;
+      }, []);
+      this.tunnels = tunnels.filter(([a, b]) => b - a > 3);
+    } else {
+      // Surface lines: ignore short covered stretches (< 250 m); keep real tunnels.
+      this.tunnels = merge(tunnels).filter(([a, b]) => b - a > 25);
+    }
     const n = Math.ceil(L / STEP) + 1;
     this.lateral = new Float32Array(n);
     this.heights = new Float32Array(n);
@@ -198,6 +203,23 @@ export class TrackProfile {
     g.add(poles, arms);
   }
 
+  /** Bulkhead: the hall cross-section with the tunnel opening cut out, facing along the track. */
+  private endWall(d: number, mat: THREE.Material): THREE.Mesh {
+    const L = this.sampler.length;
+    const dd = Math.max(0, Math.min(L, d));
+    const tmp = [0, 0, 0];
+    this.sampler.at(dd, tmp);
+    const si = Math.min(this.heights.length - 1, Math.round(dd / STEP));
+    const outer = new THREE.Shape([new THREE.Vector2(-1.6, -0.1), new THREE.Vector2(1.6, -0.1), new THREE.Vector2(1.6, 1.25), new THREE.Vector2(-1.6, 1.25)]);
+    outer.holes.push(new THREE.Path([new THREE.Vector2(-1.25, -0.1), new THREE.Vector2(-1.25, 1.05), new THREE.Vector2(1.25, 1.05), new THREE.Vector2(1.25, -0.1)].reverse()));
+    const m = new THREE.Mesh(new THREE.ShapeGeometry(outer), mat);
+    const lat = this.lateral[si];
+    m.position.set(tmp[0] + Math.sin(tmp[2]) * lat, this.heights[si], tmp[1] + Math.cos(tmp[2]) * lat);
+    // Shape lies in its local XY plane; turn it so its X axis runs across the track.
+    m.rotation.y = tmp[2] + Math.PI / 2;
+    return m;
+  }
+
   buildRideMeshes(net: Network): THREE.Group {
     const g = new THREE.Group();
     this.group = g;
@@ -298,6 +320,8 @@ export class TrackProfile {
       add(this.sweep(a, b, [[0.26, 0.131], [0.3, 0.131]]), edgeMat);
       if (underground) {
         add(this.sweep(a - 1, b + 1, [[-1.6, -0.1], [-1.6, 1.25], [1.6, 1.25], [1.6, -0.1]], true), hall);
+        // End walls where the wide hall meets the narrower tunnel (no gaps to the outside).
+        for (const de of [a - 1, b + 1]) g.add(this.endWall(de, hall));
         add(this.sweep(a - 1, b + 1, [[-1.59, 0.55], [-1.59, 0.62]]), band);
         add(this.sweep(a - 1, b + 1, [[1.59, 0.62], [1.59, 0.55]]), band);
         for (const off of [-0.5, 0.05, 0.6]) add(this.sweep(a, b, [[off - 0.04, 1.22], [off + 0.04, 1.22]]), lightMat);

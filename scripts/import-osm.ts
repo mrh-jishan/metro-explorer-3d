@@ -245,7 +245,9 @@ const wayEls = await overpass('route-ways', `way(id:${wayIds.join(',')});out tag
 const wayTags = new Map<number, Record<string, string>>(wayEls.map((w) => [w.id, w.tags ?? {}]));
 function grade(t: Record<string, string>): 'tunnel' | 'bridge' | null {
   const layer = Number(t.layer ?? 0);
-  if ((t.tunnel && t.tunnel !== 'no') || t.location === 'underground' || layer < 0) return 'tunnel';
+  // Passages under station buildings (tunnel=building_passage, covered=yes) are at street level.
+  if (t.tunnel === 'building_passage' || t.covered === 'yes') return null;
+  if ((t.tunnel && t.tunnel !== 'no') || t.location === 'underground' || (layer < 0 && !t.bridge)) return 'tunnel';
   if ((t.bridge && t.bridge !== 'no') || layer > 0) return 'bridge';
   return null;
 }
