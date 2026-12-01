@@ -70,8 +70,59 @@ export class RideController {
     stem.renderOrder = head.renderOrder = 21;
     this.beacon.add(stem, head);
     this.ghost.add(this.beacon);
+    this.signCanvas.width = 512; this.signCanvas.height = 96;
+    this.signTex = new THREE.CanvasTexture(this.signCanvas);
+    this.signTex.colorSpace = THREE.SRGBColorSpace;
+    this.signTex.anisotropy = 4;
+    const signMat = new THREE.MeshBasicMaterial({ map: this.signTex, toneMapped: false });
+    for (const [w, hgt] of [[0.22, 0.05], [0.22, 0.05], [0.16, 0.035], [0.16, 0.035]]) this.signs.add(new THREE.Mesh(new THREE.PlaneGeometry(w, hgt), signMat));
+    this.signs.visible = false;
   }
   private beacon: THREE.Group;
+  /** LED destination displays on the followed train (front, rear, both sides). */
+  readonly signs = new THREE.Group();
+  private signCanvas = document.createElement('canvas');
+  private signTex: THREE.CanvasTexture;
+  private signText = '';
+
+  private drawSign(text: string, color: string) {
+    if (text === this.signText) return;
+    this.signText = text;
+    const c = this.signCanvas, x = c.getContext('2d')!;
+    x.fillStyle = '#0b0d0e';
+    x.fillRect(0, 0, c.width, c.height);
+    // LED dot matrix look: text, then a fine grid over it.
+    x.fillStyle = color;
+    x.textAlign = 'center';
+    x.textBaseline = 'middle';
+    x.font = '700 40px "Zen Kaku Gothic New", "Hiragino Sans", "Plus Jakarta Sans", sans-serif';
+    let size = 40;
+    while (x.measureText(text).width > c.width - 16 && size > 18) { size -= 2; x.font = `700 ${size}px "Zen Kaku Gothic New", "Hiragino Sans", "Plus Jakarta Sans", sans-serif`; }
+    x.fillText(text, c.width / 2, c.height / 2 + 2);
+    x.fillStyle = 'rgba(11,13,14,0.55)';
+    for (let i = 0; i < c.width; i += 3) x.fillRect(i, 0, 1, c.height);
+    for (let j = 0; j < c.height; j += 3) x.fillRect(0, j, c.width, 1);
+    this.signTex.needsUpdate = true;
+  }
+
+  /** Positions the displays on the head and tail cars and sets the text. */
+  updateSigns(poses: CarPose[], lines: { jp: string; en: string }, ledColor: string, show: boolean) {
+    this.signs.visible = show && poses.length > 0;
+    if (!this.signs.visible) return;
+    const phase = Math.floor(performance.now() / 3500) % 2;
+    this.drawSign(phase ? lines.en : lines.jp, ledColor);
+    const [front, rear, left, right] = this.signs.children as THREE.Mesh[];
+    const h = poses[0], t = poses[poses.length - 1];
+    const place = (m: THREE.Mesh, p: CarPose, along: number, side: number, rot: number, y: number) => {
+      const fx = Math.cos(p.ang), fz = -Math.sin(p.ang), nx = Math.sin(p.ang), nz = Math.cos(p.ang);
+      m.position.set(p.x + fx * along + nx * side, p.y + y, p.z + fz * along + nz * side);
+      m.rotation.set(0, p.ang + rot, 0);
+    };
+    place(front, h, h.len / 2 + 0.014, 0, Math.PI / 2, 0.37);
+    place(rear, t, -(t.len / 2 + 0.014), 0, -Math.PI / 2, 0.37);
+    place(left, h, -h.len * 0.3, 0.152, 0, 0.33);
+    place(right, h, -h.len * 0.3, -0.152, Math.PI, 0.33);
+  }
 
   private updateGhost(poses: CarPose[], color: string, show: boolean) {
     this.ghost.visible = show && poses.length > 0;
@@ -107,6 +158,8 @@ export class RideController {
     this.lostFor = 0;
     this.yaw = this.pitch = 0;
     this.ghost.visible = false;
+    this.signs.visible = false;
+    this.signText = '';
   }
 
   resize(aspect: number) {

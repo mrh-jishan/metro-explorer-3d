@@ -10,6 +10,7 @@ const SPEED: Record<RoadClass, number> = { motorway: 2.2, trunk: 1.4, primary: 1
 export const LANES: Record<RoadClass, number[]> = { motorway: [0.38, 0.95], trunk: [0.3, 0.78], primary: [0.38] };
 export const ROAD_Y: Record<RoadClass, number> = { motorway: 0.14, trunk: 0.13, primary: 0.12 };
 const MAX_CARS = 6000;
+const WHITE_PLATE = new THREE.Color(0xf4f4f0);
 
 interface Car { road: number; s: number; dir: 1 | -1; lane: number; speed: number; kind: CarKind; color: THREE.Color }
 
@@ -81,7 +82,7 @@ export function buildTraffic(t: TerrainData): TrafficLayer {
         v.set(cx + lx * car.lane, ROAD_Y[r.c], cz + lz * car.lane);
         q.setFromAxisAngle(up, ang);
         m4.compose(v, q, one);
-        batches[car.kind].push(m4, car.color);
+        batches[car.kind].push(m4, WHITE_PLATE, car.color);
       }
       for (const b of Object.values(batches)) b.end();
     },

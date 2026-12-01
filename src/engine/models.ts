@@ -8,7 +8,15 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
  *   - `livery`: white parts tinted per instance (line colour stripe, car paint)
  * Units: 1 = 10 m. Models point along +x, sit on y = 0, centred on x and z.
  */
-export interface VehicleModel { neutral: THREE.BufferGeometry; livery: THREE.BufferGeometry; length: number }
+export interface VehicleModel {
+  /** Fixed colours (glass, roof, bogies, lights). */
+  neutral: THREE.BufferGeometry;
+  /** Car body, tinted per instance (stainless, red, yellow…). */
+  body: THREE.BufferGeometry;
+  /** Bands and stripes, tinted per instance (the line colour). */
+  livery: THREE.BufferGeometry;
+  length: number;
+}
 
 const GLASS = 0x22313a, ROOF = 0xb9c1c6, DARK = 0x2a2f33, LIGHT = 0xfff4c8, RED_LIGHT = 0xd8322a;
 
@@ -47,9 +55,9 @@ const merge = (parts: THREE.BufferGeometry[]) => mergeGeometries(parts, false)!;
 /** Commuter / metro car. `cab` adds a driver's front at +x. */
 export function railCar(cab: boolean, stainless = true): VehicleModel {
   const L = 1.95, W = 0.29, H = 0.36, Y = 0.07;
-  const bodyColor = stainless ? 0xdfe4e7 : 0xf4f4f1;
+  void stainless;
+  const bodyParts: THREE.BufferGeometry[] = [part(body(L, W, H, 0.07, Y), 0xffffff)];
   const neutral: THREE.BufferGeometry[] = [
-    part(body(L, W, H, 0.07, Y), bodyColor),
     part(box(L * 0.9, 0.09, W + 0.01, 0, Y + 0.19, 0), GLASS), // window band
     part(box(L * 0.86, 0.025, W * 0.7, 0, Y + H, 0), ROOF),
     part(box(0.28, 0.04, W * 0.55, -L * 0.25, Y + H + 0.02, 0), ROOF), // AC units
@@ -66,7 +74,7 @@ export function railCar(cab: boolean, stainless = true): VehicleModel {
     neutral.push(part(box(0.02, 0.03, 0.05, L / 2 + 0.014, Y + 0.08, -W * 0.3), LIGHT));
     livery.push(part(box(0.025, 0.11, W + 0.004, L / 2 + 0.005, Y + 0.06, 0), 0xffffff)); // coloured front skirt
   }
-  return { neutral: merge(neutral), livery: merge(livery), length: L };
+  return { neutral: merge(neutral), body: merge(bodyParts), livery: merge(livery), length: L };
 }
 
 /** High-speed car; the cab car has a long aerodynamic nose. */
@@ -74,9 +82,10 @@ export function highSpeedCar(cab: boolean): VehicleModel {
   const L = 2.5, W = 0.33, H = 0.36, Y = 0.07;
   const neutral: THREE.BufferGeometry[] = [];
   const livery: THREE.BufferGeometry[] = [];
+  const bodyParts: THREE.BufferGeometry[] = [];
   const bodyLen = cab ? L * 0.62 : L;
   const bx = cab ? -L / 2 + bodyLen / 2 : 0;
-  neutral.push(part(body(bodyLen, W, H, 0.12, Y).translate(bx, 0, 0), 0xf7f7f5));
+  bodyParts.push(part(body(bodyLen, W, H, 0.12, Y).translate(bx, 0, 0), 0xffffff));
   neutral.push(part(box(bodyLen * 0.92, 0.06, W + 0.01, bx, Y + 0.2, 0), GLASS));
   neutral.push(part(box(0.4, 0.06, W * 0.75, bx - bodyLen * 0.3, 0.01, 0), DARK));
   neutral.push(part(box(0.4, 0.06, W * 0.75, bx + bodyLen * 0.3, 0.01, 0), DARK));
@@ -87,20 +96,20 @@ export function highSpeedCar(cab: boolean): VehicleModel {
     const nose = new THREE.SphereGeometry(1, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2).rotateZ(-Math.PI / 2);
     nose.scale(noseLen, H * 0.9, W / 2);
     nose.translate(bx + bodyLen / 2, Y + H * 0.45, 0);
-    neutral.push(part(nose, 0xf7f7f5));
+    bodyParts.push(part(nose, 0xffffff));
     const wind = new THREE.SphereGeometry(1, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2).rotateZ(-Math.PI / 2);
     wind.scale(noseLen * 0.45, 0.07, W * 0.32).translate(bx + bodyLen / 2 + noseLen * 0.12, Y + H * 0.62, 0);
     neutral.push(part(wind, GLASS));
     livery.push(part(new THREE.SphereGeometry(1, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2).rotateZ(-Math.PI / 2).scale(noseLen * 0.98, 0.05, W / 2 + 0.006).translate(bx + bodyLen / 2, Y + 0.12, 0), 0xffffff));
   }
-  return { neutral: merge(neutral), livery: merge(livery), length: L };
+  return { neutral: merge(neutral), body: merge(bodyParts), livery: merge(livery), length: L };
 }
 
 /** City bus (Toei style: cream body, coloured band). */
 export function bus(): VehicleModel {
   const L = 1.1, W = 0.25, H = 0.3, Y = 0.04;
+  const bodyParts = [part(body(L, W, H, 0.04, Y), 0xffffff)];
   const neutral = [
-    part(body(L, W, H, 0.04, Y), 0xf3efe2),
     part(box(L * 0.82, 0.09, W + 0.01, -0.03, Y + 0.17, 0), GLASS),
     part(box(0.02, 0.13, W * 0.85, L / 2 + 0.012, Y + 0.13, 0), GLASS),
     part(box(0.3, 0.03, W * 0.6, 0, Y + H, 0), ROOF),
@@ -109,7 +118,7 @@ export function bus(): VehicleModel {
     part(box(0.02, 0.025, 0.04, L / 2 + 0.014, Y + 0.05, -W * 0.35), LIGHT),
   ];
   const livery = [part(box(L + 0.01, 0.05, W + 0.014, 0, Y + 0.09, 0), 0xffffff)];
-  return { neutral: merge(neutral), livery: merge(livery), length: L };
+  return { neutral: merge(neutral), body: merge(bodyParts), livery: merge(livery), length: L };
 }
 
 export type CarKind = 'sedan' | 'taxi' | 'van';
@@ -133,36 +142,46 @@ export function roadCar(kind: CarKind): VehicleModel {
     part(box(0.012, 0.02, 0.04, -L / 2 - 0.006, Y + 0.035, -W * 0.32), RED_LIGHT),
   ];
   if (kind === 'taxi') neutral.push(part(box(0.07, 0.03, 0.05, -0.02, Y + lowH + 0.065, 0), 0xffe9a8));
-  return { neutral: merge(neutral), livery: merge(livery), length: L };
+  const plates = [part(box(0.008, 0.02, 0.05, L / 2 + 0.004, Y + 0.015, 0), 0xffffff), part(box(0.008, 0.02, 0.05, -L / 2 - 0.004, Y + 0.015, 0), 0xffffff)];
+  return { neutral: merge(neutral), body: merge(livery), livery: merge(plates), length: L };
 }
 
-/** Instanced pair (neutral + livery) for one vehicle model. */
+const WHITE = new THREE.Color(0xffffff);
+
+/** Instanced set (neutral + body + livery) for one vehicle model. */
 export class VehicleBatch {
   readonly neutral: THREE.InstancedMesh;
+  readonly body: THREE.InstancedMesh;
   readonly livery: THREE.InstancedMesh;
   readonly model: VehicleModel;
   count = 0;
   constructor(model: VehicleModel, max: number, group: THREE.Object3D, shadow = true) {
     this.model = model;
     this.neutral = new THREE.InstancedMesh(model.neutral, new THREE.MeshLambertMaterial({ vertexColors: true }), Math.max(1, max));
+    this.body = new THREE.InstancedMesh(model.body, new THREE.MeshLambertMaterial({ color: 0xffffff }), Math.max(1, max));
     this.livery = new THREE.InstancedMesh(model.livery, new THREE.MeshLambertMaterial({ color: 0xffffff }), Math.max(1, max));
-    for (const m of [this.neutral, this.livery]) { m.frustumCulled = false; m.castShadow = shadow; m.count = 0; group.add(m); }
+    for (const m of [this.neutral, this.body, this.livery]) { m.frustumCulled = false; m.castShadow = shadow; m.count = 0; group.add(m); }
     this.livery.setColorAt(0, new THREE.Color(0xffffff));
+    this.body.setColorAt(0, new THREE.Color(0xffffff));
   }
   get max() { return this.neutral.instanceMatrix.count; }
   begin() { this.count = 0; }
-  push(m: THREE.Matrix4, color: THREE.Color): number {
+  /** Adds one vehicle: `band` tints stripes, `bodyColor` tints the body. */
+  push(m: THREE.Matrix4, band: THREE.Color, bodyColor: THREE.Color = WHITE): number {
     if (this.count >= this.max) return -1;
     this.neutral.setMatrixAt(this.count, m);
+    this.body.setMatrixAt(this.count, m);
     this.livery.setMatrixAt(this.count, m);
-    this.livery.setColorAt(this.count, color);
+    this.livery.setColorAt(this.count, band);
+    this.body.setColorAt(this.count, bodyColor);
     return this.count++;
   }
   end() {
-    this.neutral.count = this.livery.count = this.count;
-    this.neutral.instanceMatrix.needsUpdate = this.livery.instanceMatrix.needsUpdate = true;
+    this.neutral.count = this.body.count = this.livery.count = this.count;
+    this.neutral.instanceMatrix.needsUpdate = this.body.instanceMatrix.needsUpdate = this.livery.instanceMatrix.needsUpdate = true;
     if (this.livery.instanceColor) this.livery.instanceColor.needsUpdate = true;
+    if (this.body.instanceColor) this.body.instanceColor.needsUpdate = true;
   }
-  set visible(v: boolean) { this.neutral.visible = this.livery.visible = v; }
+  set visible(v: boolean) { this.neutral.visible = this.body.visible = this.livery.visible = v; }
   get visible() { return this.neutral.visible; }
 }

@@ -17,7 +17,7 @@ export interface ExtraNetwork {
   fetchedAt: string;
   operators: { id: string; name: string; nameLocal: string; fares: { upToKm: number; yen: number }[] }[];
   lines: {
-    meta: { id: string; osm: 0; name: string; nameLocal: string; badge: string; operator: string; color: string; mode: 'bus'; oneWay: true; headway: Record<'peak' | 'day' | 'evening' | 'night', number>; speedKmh: number; dwellSec: number; cars: 1 };
+    meta: { id: string; osm: 0; name: string; nameLocal: string; badge: string; livery: { body: string; band: string }; operator: string; color: string; mode: 'bus'; oneWay: true; headway: Record<'peak' | 'day' | 'evening' | 'night', number>; speedKmh: number; dwellSec: number; cars: 1 };
     net: { id: string; path: XZ[]; length: number; stops: { station: string; d: number }[] };
   }[];
   stations: { id: string; name: string; nameLocal: string; pos: XZ; lines: string[]; codes: Record<string, string> }[];
@@ -162,7 +162,7 @@ export class BusNetwork {
       }
       const length = Math.round(cumulative(path).at(-1)!);
       lines.push({
-        meta: { id, osm: 0, name: `${code} for ${dest}`, nameLocal: title, badge: code, operator: 'toei-bus', color: this.feed.color, mode: 'bus', oneWay: true, headway: { peak: 8, day: 12, evening: 15, night: 30 }, speedKmh: 24, dwellSec: 20, cars: 1 },
+        meta: { id, osm: 0, name: `${code} for ${dest}`, nameLocal: title, badge: code, livery: { body: '#F1EDDF', band: '#3BA55C' }, operator: 'toei-bus', color: this.feed.color, mode: 'bus', oneWay: true, headway: { peak: 8, day: 12, evening: 15, night: 30 }, speedKmh: 24, dwellSec: 20, cars: 1 },
         net: { id, path: path.map(([x, z]) => [Math.round(x), Math.round(z)] as XZ), length, stops },
       });
       this.routeLine.set(key, id);

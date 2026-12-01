@@ -203,6 +203,45 @@ export class TrackProfile {
     g.add(poles, arms);
   }
 
+  /** Track frame at chainage d: position, height, heading, normal and corridor offset. */
+  private frame(d: number) {
+    const tmp = [0, 0, 0];
+    const dd = Math.max(0, Math.min(this.sampler.length, d));
+    this.sampler.at(dd, tmp);
+    const si = Math.min(this.heights.length - 1, Math.round(dd / STEP));
+    return { x: tmp[0], z: tmp[1], ang: tmp[2], nx: Math.sin(tmp[2]), nz: Math.cos(tmp[2]), y: this.heights[si], lat: this.lateral[si] };
+  }
+
+  private addCrowds(g: THREE.Group, people: Person[], furniture: Furniture[]) {
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3(), c = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
+    if (people.length) {
+      // People ~1.6–1.8 m: torso + legs as one tapered cylinder, head as a sphere.
+      const bodyGeo = new THREE.CylinderGeometry(0.016, 0.021, 0.14, 6).translate(0, 0.07, 0);
+      const headGeo = new THREE.SphereGeometry(0.014, 6, 4).translate(0, 0.157, 0);
+      const bodies = new THREE.InstancedMesh(bodyGeo, new THREE.MeshLambertMaterial({ color: 0xffffff }), people.length);
+      const heads = new THREE.InstancedMesh(headGeo, new THREE.MeshLambertMaterial({ color: 0x3a2e28 }), people.length);
+      people.forEach((p, i) => {
+        m4.compose(v.set(p.x, p.y, p.z), q.identity(), sc.set(1, p.h, 1));
+        bodies.setMatrixAt(i, m4);
+        heads.setMatrixAt(i, m4);
+        bodies.setColorAt(i, c.setHex(p.c));
+      });
+      bodies.castShadow = true;
+      g.add(bodies, heads);
+    }
+    if (furniture.length) {
+      const pillarGeo = new THREE.BoxGeometry(0.05, 1, 0.05).translate(0, 0.5, 0);
+      const benchGeo = new THREE.BoxGeometry(0.16, 0.035, 0.05).translate(0.12, 0.035, 0);
+      const pillars = furniture.filter((f) => f.kind === 'pillar'), benches = furniture.filter((f) => f.kind === 'bench');
+      const pm = new THREE.InstancedMesh(pillarGeo, new THREE.MeshLambertMaterial({ color: 0xcfd2cf }), Math.max(1, pillars.length));
+      const bm = new THREE.InstancedMesh(benchGeo, new THREE.MeshLambertMaterial({ color: 0x7a8a96 }), Math.max(1, benches.length));
+      pillars.forEach((f, i) => { q.setFromAxisAngle(up, f.ang); m4.compose(v.set(f.x, f.y, f.z), q, sc.set(1, f.top - 0.13, 1)); pm.setMatrixAt(i, m4); });
+      benches.forEach((f, i) => { q.setFromAxisAngle(up, f.ang); m4.compose(v.set(f.x, f.y, f.z), q, sc.set(1, 1, 1)); bm.setMatrixAt(i, m4); });
+      pm.castShadow = true;
+      g.add(pm, bm);
+    }
+  }
+
   /** Bulkhead: the hall cross-section with the tunnel opening cut out, facing along the track. */
   private endWall(d: number, mat: THREE.Material): THREE.Mesh {
     const L = this.sampler.length;
@@ -308,6 +347,11 @@ export class TrackProfile {
     const edgeMat = new THREE.MeshBasicMaterial({ color: 0xf6c744 });
     const band = new THREE.MeshBasicMaterial({ color: this.line.color });
     const canopy = new THREE.MeshLambertMaterial({ color: 0xeef1f2 });
+    const glassMat = new THREE.MeshBasicMaterial({ color: 0xa9cfe0, transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide });
+    const people: Person[] = [];
+    const furniture: Furniture[] = [];
+    let seed = this.line.id.split('').reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7);
+    const rand = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
     for (const st of this.line.net.stops) {
       const d = st.d * M;
       const station = net.station[st.station];
@@ -328,21 +372,45 @@ export class TrackProfile {
       } else if (this.line.mode !== 'bus') {
         add(this.sweep(a, b, [[-0.34, 0.6], [0.34, 0.6], [0.34, 0.63], [-0.34, 0.63]], true), canopy, false);
       }
-      // Name signs facing each track.
-      const tex = this.sign(station.name, station.nameLocal, this.line.color);
-      const tmp = [0, 0, 0];
-      this.sampler.at(d, tmp);
-      const y = this.heights[Math.round(Math.min(L, d) / STEP)];
-      for (const sideSign of [-1, 1]) {
-        const plane = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.4), new THREE.MeshBasicMaterial({ map: tex }));
-        const nx = Math.sin(tmp[2]), nz = Math.cos(tmp[2]);
-        const off = underground ? 1.58 : 0.29;
-        const sl = this.lateral[Math.min(this.lateral.length - 1, Math.round(d / STEP))];
-        plane.position.set(tmp[0] + nx * (off * sideSign + sl), y + (underground ? 0.75 : 0.45), tmp[1] + nz * (off * sideSign + sl));
-        plane.rotation.y = tmp[2] + (sideSign > 0 ? Math.PI : 0);
-        g.add(plane);
+      // Name signs (~2 m wide), repeated: on the walls underground, hanging from the canopy above ground.
+      const signMat = new THREE.MeshBasicMaterial({ map: this.sign(station.name, station.nameLocal, this.line.color) });
+      const signGeo = new THREE.PlaneGeometry(0.42, 0.105);
+      for (let ds = a + 2; ds < b - 1; ds += 4) {
+        const p = this.frame(ds);
+        for (const sideSign of [-1, 1]) {
+          const plane = new THREE.Mesh(signGeo, signMat);
+          const off = underground ? 1.585 * sideSign : 0.02 * sideSign;
+          plane.position.set(p.x + p.nx * (off + p.lat), p.y + (underground ? 0.5 : 0.5), p.z + p.nz * (off + p.lat));
+          plane.rotation.y = p.ang + (sideSign > 0 ? Math.PI : 0);
+          g.add(plane);
+        }
+      }
+
+      // Platform screen doors (most Tokyo subway lines): glass wall with door posts along both edges.
+      const psd = this.line.mode === 'metro' && !['Mb'].includes(this.line.id);
+      if (psd) {
+        for (const e of [-0.285, 0.285]) {
+          add(this.sweep(a + 0.4, b - 0.4, [[e, 0.13], [e, 0.27]]), glassMat);
+          add(this.sweep(a + 0.4, b - 0.4, [[e - 0.006, 0.27], [e + 0.006, 0.27], [e + 0.006, 0.285], [e - 0.006, 0.285]], true), band);
+        }
+      }
+      // Pillars and benches down the middle of the platform.
+      for (let dp = a + 1.3; dp < b - 1; dp += 2.6) {
+        const p = this.frame(dp);
+        furniture.push({ x: p.x + p.nx * p.lat, y: p.y + 0.13, z: p.z + p.nz * p.lat, ang: p.ang, kind: 'pillar', top: underground ? 1.25 : 0.6 });
+        if (Math.round(dp / 2.6) % 2) furniture.push({ x: p.x + p.nx * p.lat, y: p.y + 0.13, z: p.z + p.nz * p.lat, ang: p.ang, kind: 'bench', top: 0 });
+      }
+      // Passengers: queues near the doors on both edges, a few walking the middle.
+      const crowd = Math.min(70, 18 + station.lines.length * 9);
+      for (let k = 0; k < crowd; k++) {
+        const dp = a + 0.6 + rand() * (b - a - 1.2);
+        const p = this.frame(dp);
+        const edge = rand() < 0.8;
+        const u = edge ? (rand() < 0.5 ? -1 : 1) * (0.2 + rand() * 0.05) : (rand() - 0.5) * 0.28;
+        people.push({ x: p.x + p.nx * (u + p.lat), y: p.y + 0.13, z: p.z + p.nz * (u + p.lat), c: PEOPLE[Math.floor(rand() * PEOPLE.length)], h: 0.9 + rand() * 0.2 });
       }
     }
+    this.addCrowds(g, people, furniture);
     return g;
   }
 }
@@ -442,3 +510,8 @@ function sleeperMaterial(): THREE.MeshLambertMaterial {
   sleeperMat = new THREE.MeshLambertMaterial({ map: tex });
   return sleeperMat;
 }
+
+interface Person { x: number; y: number; z: number; c: number; h: number }
+interface Furniture { x: number; y: number; z: number; ang: number; kind: 'pillar' | 'bench'; top: number }
+/** Clothing: mostly dark office wear, some colour. */
+const PEOPLE = [0x23272c, 0x2c3138, 0x1f2a3a, 0x3a3f45, 0x23272c, 0x4b5057, 0x1c2530, 0xe9e6df, 0x8a6e52, 0x5d7a91, 0xb24a3c, 0x6a7f5a, 0xd8c7a5];

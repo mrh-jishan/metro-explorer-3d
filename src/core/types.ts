@@ -32,6 +32,8 @@ export interface LineMeta {
   loop?: boolean;
   /** Runs in one direction only (e.g. a bus route pattern). */
   oneWay?: boolean;
+  /** Train livery: body colour and band colours (defaults: stainless body, line-colour band). */
+  livery?: { body?: string; band?: string };
   /** Minutes between trains in each direction. */
   headway: Record<Period, number>;
   /** Cruising speed between stations, km/h. */

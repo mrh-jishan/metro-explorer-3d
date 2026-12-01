@@ -46,6 +46,9 @@ export interface Engine {
   dispose(): void;
 }
 
+/** Japanese train-type labels as shown on destination displays. */
+const TYPE_JA: Record<string, string> = { Local: '各駅停車', Rapid: '快速', 'Commuter Rapid': '通勤快速', Express: '急行', 'Limited Express': '特急', 'Access Express': 'アクセス特急', 'Airport Rapid Limited Express': 'エアポート快特', 'Rapid Limited Express': '快特', 'Semi Express': '準急', 'Commuter Express': '通勤急行' };
+
 const VIEW = 2600; // world units visible vertically at zoom 1
 const SKY = 0xd6e6ec;
 
@@ -84,7 +87,7 @@ export function createEngine(container: HTMLElement, labelLayer: HTMLElement, ho
   scene.add(ground, shadowCatcher);
 
   const rider = new RideController();
-  scene.add(rider.ghost);
+  scene.add(rider.ghost, rider.signs);
   let lastUnder = false;
   const LIGHT_DIR = new THREE.Vector3(-300, 700, -120);
   const lf = LIGHT_DIR.clone().negate().normalize();
@@ -243,6 +246,15 @@ export function createEngine(container: HTMLElement, labelLayer: HTMLElement, ho
     if (riding && net && transit) {
       const info = rider.update(net, transit.placed, time, dt, transit.followPoses);
       transit.setFollow(info?.trainId || null);
+      if (info?.status === 'riding') {
+        const l = net.line[info.line];
+        const destEn = info.info?.dest || l.heads[info.dir];
+        const destJa = net.stations.find((x) => x.name === destEn)?.nameLocal ?? destEn;
+        const typeEn = info.info?.type && info.info.type !== 'Bus' ? info.info.type : l.mode === 'bus' ? l.badge ?? '' : 'Local';
+        const typeJa = TYPE_JA[typeEn] ?? (l.mode === 'bus' ? l.badge ?? '' : '各駅停車');
+        // Bus displays are green/white in Tokyo; train displays amber or full colour.
+        rider.updateSigns(transit.followPoses, { jp: `${typeJa}　${destJa}`, en: `${typeEn} for ${destEn}` }, l.mode === 'bus' ? '#9cf58a' : typeEn === 'Local' ? '#ffb02e' : '#ff5a3c', rider.view !== 'aerial' || !info.underground);
+      } else rider.updateSigns([], { jp: '', en: '' }, '#ffb02e', false);
       lastUnder = !!info?.underground;
       // Street labels would float through tunnel walls: hide them underground.
       labels?.setVisible(layerState.labels && !(info?.underground && rider.view !== 'aerial'));

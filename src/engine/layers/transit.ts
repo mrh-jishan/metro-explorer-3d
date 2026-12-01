@@ -162,6 +162,7 @@ export function buildTransit(net: Network): TransitLayer {
   const up = new THREE.Vector3(0, 1, 0);
   const a3 = [0, 0, 0], b3 = [0, 0, 0];
   const dimColor = new THREE.Color(0xdde3e0);
+  const bodyC = new THREE.Color();
 
   function layoutStations(ppu: number) {
     const k = Math.max(0.9, 5 / ppu); // keep ~5 px minimum radius
@@ -211,8 +212,9 @@ export function buildTransit(net: Network): TransitLayer {
     const sign = tr.dir === 0 ? 1 : -1; // travel direction along the chainage
     const side = (tr.dir ? -0.5 : 0.5) * Math.min(k, 2.5) * (isBus ? 0.6 : 1);
     const dim = !!focus && !focus.has(l.id);
-    c.set(isBus ? '#3BA55C' : l.color);
-    if (dim) c.lerp(dimColor, 0.8);
+    c.set(l.livery?.band ?? (isBus ? '#3BA55C' : l.color));
+    bodyC.set(l.livery?.body ?? (isBus ? '#F1EDDF' : '#DCE1E4'));
+    if (dim) { c.lerp(dimColor, 0.8); bodyC.lerp(dimColor, 0.6); }
     const headD = tr.d * M;
     let headInfo: PlacedTrain | null = null;
     for (let i = 0; i < nCars; i++) {
@@ -239,7 +241,7 @@ export function buildTransit(net: Network): TransitLayer {
       m4.compose(v, q, s.set(world ? 1 : Math.min(k, 1.15), ks, ks));
       if (tr.id === followId) followPoses.push({ x: v.x, y, z: v.z, ang, len: carLen });
       const batch = isHead || isTail ? cab : mid;
-      const idx = batch.push(m4, c);
+      const idx = batch.push(m4, c, bodyC);
       if (idx >= 0) owners.get(batch)![idx] = placed.length;
       if (isHead) headInfo = { state: tr, x: v.x, y, z: v.z, ang, len: carLen, underground: lv.track.undergroundAt(wrap(headD)) };
     }
@@ -276,7 +278,7 @@ export function buildTransit(net: Network): TransitLayer {
     pickTrain(ray) {
       if (!vehicles.visible) return null;
       for (const b of all) {
-        for (const mesh of [b.livery, b.neutral]) {
+        for (const mesh of [b.body, b.livery, b.neutral]) {
           const hit = ray.intersectObject(mesh, false)[0];
           if (hit?.instanceId !== undefined) {
             const p = placed[owners.get(b)![hit.instanceId]];
