@@ -156,7 +156,7 @@ export function buildTransit(net: Network): TransitLayer {
   let world = false;
   const placed: PlacedTrain[] = [];
   let followId: string | null = null;
-  let cullFocus: THREE.Vector3 | null = null, cullR2 = Infinity, lowDetail = false;
+  let cullFocus: THREE.Vector3 | null = null, cullR2 = Infinity, lowDetail = false, frameCount = 0;
   const followPoses: CarPose[] = [];
   const trains: TrainState[] = [];
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), s = new THREE.Vector3(), c = new THREE.Color();
@@ -273,7 +273,12 @@ export function buildTransit(net: Network): TransitLayer {
       if (on === world) return;
       world = on;
       if (on && !rideBuilt) {
-        for (const lv of vis) if (lv.line.mode !== 'bus') rideGroup.add(lv.track.buildRideMeshes(net));
+        for (const lv of vis) {
+          if (lv.line.mode === 'bus') continue;
+          const rg = lv.track.buildRideMeshes(net);
+          rg.userData.track = lv.track;
+          rideGroup.add(rg);
+        }
         rideBuilt = true;
       }
       rideGroup.visible = on;
@@ -333,6 +338,19 @@ export function buildTransit(net: Network): TransitLayer {
     },
     update(t, period, ppu, res, live, viewFocus, radius = Infinity) {
       cullFocus = viewFocus ?? null;
+      // Ride mode: hide track/station geometry of lines that are nowhere near the camera.
+      if (world && viewFocus && frameCount++ % 20 === 0) {
+        for (const rg of rideGroup.children) {
+          const tr = rg.userData.track as TrackProfile | undefined;
+          if (!tr) continue;
+          let near = false;
+          for (let d = 0; d <= tr.sampler.length && !near; d += 8) {
+            tr.sampler.at(d, a3);
+            near = (a3[0] - viewFocus.x) ** 2 + (a3[1] - viewFocus.z) ** 2 < 250 * 250;
+          }
+          rg.visible = near && !hidden.has(tr.line.id);
+        }
+      }
       cullR2 = radius * radius;
       lowDetail = !world && ppu < 2.5;
       if (ppu !== lastPpu) {
