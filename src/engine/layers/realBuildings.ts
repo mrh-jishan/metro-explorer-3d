@@ -19,7 +19,7 @@ import { M } from '../util';
  */
 export interface RealTileset { code: string; name: string; url: string; bbox: [number, number, number, number] }
 
-const LOAD_RADIUS = 260; // units (2.6 km) around the focus point
+const LOAD_RADIUS = 200; // units (2.6 km) around the focus point
 const PALETTE = [0xf4f4f1, 0xeceee9, 0xe6e9e6, 0xf1ede6];
 
 export class RealBuildings {
@@ -29,6 +29,8 @@ export class RealBuildings {
   private pending = new Set<THREE.Object3D>();
   private camera: THREE.Camera | null = null;
   active = false;
+  /** Filled as tiles load: footprint + height of every real building. */
+  heights: import('../heightfield').HeightField | null = null;
   loaded = 0;
 
   constructor(center: LatLon, tilesets: RealTileset[]) {
@@ -52,7 +54,7 @@ export class RealBuildings {
   private open(i: number) {
     const set = this.sets[i];
     const tiles = new TilesRenderer(set.def.url);
-    tiles.errorTarget = 12;
+    tiles.errorTarget = 20; // coarser LOD earlier: far fewer triangles, still sharp up close
     tiles.registerPlugin(new GLTFExtensionsPlugin({ dracoLoader: dracoLoader() }));
     tiles.addEventListener('load-model', ({ scene }: { scene: THREE.Object3D }) => {
       scene.traverse((o) => {
@@ -61,7 +63,8 @@ export class RealBuildings {
         const old = mesh.material as THREE.Material | THREE.Material[];
         (Array.isArray(old) ? old : [old]).forEach((m) => m.dispose());
         mesh.material = this.material;
-        mesh.castShadow = mesh.receiveShadow = true;
+        mesh.castShadow = false;
+        mesh.receiveShadow = true;
       });
       this.pending.add(scene);
     });
@@ -91,12 +94,21 @@ export class RealBuildings {
       const batch = (geo.attributes._batchid ?? geo.attributes.batchid) as THREE.BufferAttribute | undefined;
       const e = mesh.matrixWorld.elements;
       const minY = new Map<number, number>();
+      const ext = new Map<number, [number, number, number, number, number]>(); // minX, minZ, maxX, maxZ, maxY
       for (let i = 0; i < pos.count; i++) {
         const b = batch ? batch.getX(i) : 0;
-        const y = e[1] * pos.getX(i) + e[5] * pos.getY(i) + e[9] * pos.getZ(i) + e[13];
+        const px = pos.getX(i), py = pos.getY(i), pz = pos.getZ(i);
+        const y = e[1] * px + e[5] * py + e[9] * pz + e[13];
         const cur = minY.get(b);
         if (cur === undefined || y < cur) minY.set(b, y);
+        if (this.heights) {
+          const x = e[0] * px + e[4] * py + e[8] * pz + e[12], z = e[2] * px + e[6] * py + e[10] * pz + e[14];
+          const r = ext.get(b);
+          if (!r) ext.set(b, [x, z, x, z, y]);
+          else { if (x < r[0]) r[0] = x; if (z < r[1]) r[1] = z; if (x > r[2]) r[2] = x; if (z > r[3]) r[3] = z; if (y > r[4]) r[4] = y; }
+        }
       }
+      if (this.heights) for (const [b, r] of ext) this.heights.raise(r[0], r[1], r[2], r[3], r[4] - (minY.get(b) ?? 0));
       inv.copy(mesh.matrixWorld).invert();
       m3.setFromMatrix4(inv);
       const shift = new Map<number, THREE.Vector3>();

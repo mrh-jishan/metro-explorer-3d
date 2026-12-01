@@ -149,8 +149,8 @@ function buildRideRoads(t: TerrainData): THREE.Group {
     m.receiveShadow = true;
     g.add(m);
   };
-  mesh(asphalt, new THREE.MeshLambertMaterial({ color: 0x5c6267, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -12 }));
-  const paint = new THREE.MeshBasicMaterial({ color: 0xf2f2ee, polygonOffset: true, polygonOffsetFactor: -7, polygonOffsetUnits: -14 });
+  mesh(asphalt, new THREE.MeshLambertMaterial({ color: 0x5c6267, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }));
+  const paint = new THREE.MeshBasicMaterial({ color: 0xf2f2ee, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 });
   mesh(solid, paint);
   mesh(dashes, paint);
   mesh(median, new THREE.MeshLambertMaterial({ color: 0xbfc5c8 }));

@@ -16,7 +16,7 @@ import { M, mulberry32 } from '../util';
 const CELL = 4; // units (40 m)
 const MAX_BUILDINGS = 70_000;
 
-export function buildBuildings(pack: CityPack, net: Network): THREE.Group {
+export function buildBuildings(pack: CityPack, net: Network, heights?: import('../heightfield').HeightField): THREE.Group {
   const group = new THREE.Group();
   const b = pack.network.bounds;
   const x0 = b.minX * M, z0 = b.minZ * M;
@@ -122,13 +122,16 @@ export function buildBuildings(pack: CityPack, net: Network): THREE.Group {
   const geo = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
   const mesh = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color: 0xffffff }), items.length);
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), s = new THREE.Vector3(), c = new THREE.Color();
+  if (heights) for (const it of items) heights.raise(it.x - it.w / 2, it.z - it.d / 2, it.x + it.w / 2, it.z + it.d / 2, it.y + it.h);
   items.forEach((it, k) => {
     m4.compose(v.set(it.x, it.y, it.z), q, s.set(it.w, it.h, it.d));
     mesh.setMatrixAt(k, m4);
     const pal = it.glass ? GLASS : WHITES;
     mesh.setColorAt(k, c.setHex(pal[Math.floor(rand() * pal.length)]));
   });
-  mesh.castShadow = mesh.receiveShadow = true;
+  // Receive only: casting from 70k boxes would double the frame cost.
+  mesh.castShadow = false;
+  mesh.receiveShadow = true;
   group.add(mesh);
   group.userData.count = items.length;
   return group;

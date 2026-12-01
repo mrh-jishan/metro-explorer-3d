@@ -79,6 +79,7 @@ export function RideHud() {
         <div class="ride-speed"><b>{kmh}</b><small>km/h</small></div>
       </div>
 
+      <div class="ride-left">
       <div class="ride-next">
         {!boarded.value && req.boardAt
           ? <><small>Your {l.mode === 'bus' ? 'bus' : 'train'} is coming to</small><b>{short(st(req.boardAt)?.name ?? '')}</b><span>Watch it arrive, then you're on board</span></>
@@ -105,6 +106,8 @@ export function RideHud() {
           })}
         </ol>
       )}
+
+      </div>
 
       {around.length > 0 && (
         <div class="ride-around">

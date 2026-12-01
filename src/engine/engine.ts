@@ -11,6 +11,7 @@ import { buildTraffic, type TrafficLayer } from './layers/traffic';
 import { buildDestinations, type DestinationLayer } from './layers/destinations';
 import { buildLabels, type Pick } from './layers/labels';
 import { RealBuildings } from './layers/realBuildings';
+import { HeightField } from './heightfield';
 import { M, disposeTree } from './util';
 import { RideController, type RideInfo, type RideRequest, type RideView } from './ride';
 
@@ -55,9 +56,12 @@ const SKY = 0xd6e6ec;
 export function createEngine(container: HTMLElement, labelLayer: HTMLElement, hooks: EngineHooks): Engine {
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  // Adaptive resolution (see frame loop): start at up to 1.5×, adjust to hold 60 fps.
+  const maxDpr = Math.min(window.devicePixelRatio, 2);
+  let dpr = Math.min(maxDpr, 1.5);
+  renderer.setPixelRatio(dpr);
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
   container.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
@@ -114,6 +118,7 @@ export function createEngine(container: HTMLElement, labelLayer: HTMLElement, ho
   let buildings: THREE.Group | null = null;
   let realBuildings: RealBuildings | null = null;
   let realOn = false;
+  let procHeights: HeightField | null = null;
   let labels: ReturnType<typeof buildLabels> | null = null;
   let net: Network | null = null;
   let bounds = { minX: -1000, maxX: 1000, minZ: -1000, maxZ: 1000 };
@@ -202,6 +207,8 @@ export function createEngine(container: HTMLElement, labelLayer: HTMLElement, ho
   const clock = new THREE.Clock();
   const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3(), tmp3 = new THREE.Vector3();
   let rideAcc = 0;
+  let lastCamKey = 0;
+  let dprTimer = 0, slowTime = 0, fastTime = 0;
   const stats = { frames: 0, work: 0, since: performance.now() };
   let raf = 0;
   let frameNo = 0;
@@ -241,8 +248,10 @@ export function createEngine(container: HTMLElement, labelLayer: HTMLElement, ho
 
     const t = clock.elapsedTime;
     terrain?.update(p, res);
-    transit?.update(time, period, p, res, live);
-    traffic?.update(dt, period, layerState.traffic && (riding || camera.zoom > 2.2));
+    // Only simulate/draw vehicles near what the camera can see.
+    const viewR = riding ? (rider.view === 'aerial' ? 420 : 320) : ((camera.top - camera.bottom) / camera.zoom) * 1.1;
+    transit?.update(time, period, p, res, live, focusPt, viewR);
+    traffic?.update(dt, period, layerState.traffic && (riding || camera.zoom > 2.2), focusPt, riding ? 260 : viewR);
     if (riding && net && transit) {
       const info = rider.update(net, transit.placed, time, dt, transit.followPoses);
       transit.setFollow(info?.trainId || null);
@@ -276,6 +285,14 @@ export function createEngine(container: HTMLElement, labelLayer: HTMLElement, ho
       hoverQueued = null;
     }
     renderer.render(scene, riding ? rider.camera : camera);
+    // Adaptive resolution: drop when frames are slow, recover when there's headroom.
+    if (dt > 1 / 52) slowTime += dt; else if (dt < 1 / 58) fastTime += dt;
+    dprTimer += dt;
+    if (dprTimer > 1.5) {
+      if (slowTime > 0.5 && dpr > 0.6) { dpr = Math.max(0.6, dpr - 0.15); renderer.setPixelRatio(dpr); }
+      else if (fastTime > 1.4 && dpr < maxDpr) { dpr = Math.min(maxDpr, dpr + 0.1); renderer.setPixelRatio(dpr); }
+      dprTimer = slowTime = fastTime = 0;
+    }
     stats.frames++;
     stats.work += performance.now() - workStart;
     const sinceMs = performance.now() - stats.since;
@@ -283,7 +300,12 @@ export function createEngine(container: HTMLElement, labelLayer: HTMLElement, ho
       hooks.onStats?.({ fps: (stats.frames * 1000) / sinceMs, frameMs: stats.work / stats.frames, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, pixelRatio: renderer.getPixelRatio() });
       stats.frames = 0; stats.work = 0; stats.since = performance.now();
     }
-    if (labels && frameNo % 2 === 0) {
+    // Labels: only when the camera moved (or a few times a second while vehicles move).
+    const cam = riding ? rider.camera : camera;
+    const camKey = cam.matrixWorld.elements.reduce((a, v) => a + v, 0) + (cam as THREE.OrthographicCamera).zoom;
+    const camMoved = Math.abs(camKey - lastCamKey) > 1e-4;
+    lastCamKey = camKey;
+    if (labels && (camMoved ? frameNo % 2 === 0 : frameNo % 15 === 0)) {
       if (riding) labels.update(rider.camera, container.clientWidth, container.clientHeight, 99, rider.view === 'aerial' ? 600 : 320);
       else labels.update(camera, container.clientWidth, container.clientHeight, camera.zoom);
     }
@@ -304,7 +326,10 @@ export function createEngine(container: HTMLElement, labelLayer: HTMLElement, ho
       transit = buildTransit(network);
       traffic = buildTraffic(pack.terrain);
       dests = buildDestinations(pack);
-      buildings = buildBuildings(pack, network);
+      const bb = pack.network.bounds;
+      procHeights = new HeightField(bb.minX * M, bb.minZ * M, bb.maxX * M, bb.maxZ * M);
+      buildings = buildBuildings(pack, network, procHeights);
+      if (realBuildings) realBuildings.heights = new HeightField(bb.minX * M, bb.minZ * M, bb.maxX * M, bb.maxZ * M);
       cityRoot.add(terrain.group, buildings, traffic.group, transit.group, dests.group);
       if (realBuildings) cityRoot.add(realBuildings.root);
       scene.add(cityRoot);
@@ -368,7 +393,7 @@ export function createEngine(container: HTMLElement, labelLayer: HTMLElement, ho
         scene.background = skyColor;
         scene.fog = new THREE.Fog(SKY, 260, 1500);
         selRing.visible = false;
-        rider.setOccluders(() => [...(realOn && realBuildings ? [realBuildings.root] : buildings ? [buildings] : []), ...(dests?.objects ?? [])]);
+        rider.setOcclusion((a, b) => ((realOn ? realBuildings?.heights : procHeights) ?? procHeights)?.clearFraction(a, b) ?? 1);
       } else if (!req && was) {
         transit?.setFollow(null);
         lastUnder = false;

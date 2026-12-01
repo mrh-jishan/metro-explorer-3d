@@ -236,12 +236,14 @@ const cleanEn = (s: string) => s.replace(/\s*\(.*?\)\s*/g, '').replace(/\s+Stati
 // ---------------------------------------------------------------- network
 console.log(`Importing ${city}…`);
 const ids = LINES.map((l) => l.osm).join(',');
-const routeEls = await overpass('routes', `relation(id:${ids});out geom;`);
+// Cache keys include a hash of the line list, so adding a line re-fetches only the route queries.
+const idHash = [...ids].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7).toString(36);
+const routeEls = await overpass(`routes-${idHash}`, `relation(id:${ids});out geom;`);
 const stopIds = [...new Set(routeEls.flatMap((e) => (e.type === 'relation' ? e.members.filter((m) => m.type === 'node').map((m) => m.ref) : [])))];
-const stopEls = await overpass('route-nodes', `node(id:${stopIds.join(',')});out body;`);
+const stopEls = await overpass(`route-nodes-${idHash}`, `node(id:${stopIds.join(',')});out body;`);
 // Tags of every track section, for tunnel / bridge intervals.
 const wayIds = [...new Set(routeEls.flatMap((e) => (e.type === 'relation' ? e.members.filter((m) => m.type === 'way').map((m) => m.ref) : [])))];
-const wayEls = await overpass('route-ways', `way(id:${wayIds.join(',')});out tags;`);
+const wayEls = await overpass(`route-ways-${idHash}`, `way(id:${wayIds.join(',')});out tags;`);
 const wayTags = new Map<number, Record<string, string>>(wayEls.map((w) => [w.id, w.tags ?? {}]));
 function grade(t: Record<string, string>): 'tunnel' | 'bridge' | null {
   const layer = Number(t.layer ?? 0);

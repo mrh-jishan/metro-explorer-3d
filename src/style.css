@@ -807,3 +807,10 @@ body[data-riding='1'] #map canvas { cursor: grab; }
 .fps-bad b { color: #ff8a80; }
 .fps-more { color: #aab7bc; font-weight: 500; }
 body[data-riding='1'] .fps { top: 66px; }
+
+/* Ride HUD: left column stacks instead of overlapping */
+.ride-left { position: absolute; left: 16px; top: 84px; width: 300px; display: flex; flex-direction: column; gap: 10px; max-height: calc(100% - 180px); }
+.ride-left .ride-next, .ride-left .ride-stops { position: static; width: auto; }
+.ride-left .ride-stops { overflow: hidden; }
+.ride-exit { line-height: 1.35; }
+@media (max-width: 900px) { .ride-left { top: auto; bottom: 86px; right: 16px; width: auto; } }

@@ -46,7 +46,7 @@ export interface TransitLayer {
   /** Follow one train: its car poses are recorded each frame. */
   setFollow(id: string | null): void;
   followPoses: CarPose[];
-  update(t: number, period: Period, ppu: number, res: THREE.Vector2, live?: LiveFrame | null): void;
+  update(t: number, period: Period, ppu: number, res: THREE.Vector2, live?: LiveFrame | null, viewFocus?: THREE.Vector3, radius?: number): void;
 }
 
 function lineObject(pts: XZ[], y: number, color: THREE.ColorRepresentation): [Line2, LineMaterial] {
@@ -156,6 +156,7 @@ export function buildTransit(net: Network): TransitLayer {
   let world = false;
   const placed: PlacedTrain[] = [];
   let followId: string | null = null;
+  let cullFocus: THREE.Vector3 | null = null, cullR2 = Infinity, lowDetail = false;
   const followPoses: CarPose[] = [];
   const trains: TrainState[] = [];
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), s = new THREE.Vector3(), c = new THREE.Color();
@@ -207,7 +208,14 @@ export function buildTransit(net: Network): TransitLayer {
     const cab = isBus ? batches.bus : hs ? batches.hsCab : batches.railCab;
     const mid = isBus ? batches.bus : hs ? batches.hsMid : batches.railMid;
     const carLen = cab.model.length;
-    const nCars = isBus ? 1 : Math.min(l.cars ?? 8, 16);
+    // Far away a train is one coloured block; up close every car is drawn.
+    const nCars = isBus || lowDetail ? 1 : Math.min(l.cars ?? 8, 16);
+    const blockScale = lowDetail && !isBus ? Math.min(l.cars ?? 8, 16) * 0.9 : 1;
+    if (cullFocus && tr.id !== followId) {
+      lv.sampler.at(Math.max(0, Math.min(lv.sampler.length, tr.d * M)), a3);
+      const dx = a3[0] - cullFocus.x, dz = a3[1] - cullFocus.z;
+      if (dx * dx + dz * dz > cullR2) return;
+    }
     const L = lv.sampler.length;
     const sign = tr.dir === 0 ? 1 : -1; // travel direction along the chainage
     const side = (tr.dir ? -0.5 : 0.5) * Math.min(k, 2.5) * (isBus ? 0.6 : 1);
@@ -219,7 +227,7 @@ export function buildTransit(net: Network): TransitLayer {
     let headInfo: PlacedTrain | null = null;
     for (let i = 0; i < nCars; i++) {
       const front = headD - sign * i * (carLen + CAR_GAP);
-      const back = front - sign * carLen;
+      const back = front - sign * carLen * blockScale;
       const wrap = (d: number) => (l.loop ? ((d % L) + L) % L : Math.max(0, Math.min(L, d)));
       // Past a terminus, extend straight along the end of the track (cars never stack up).
       atExt(lv.sampler, l.loop ? wrap(front) : front, a3);
@@ -238,7 +246,7 @@ export function buildTransit(net: Network): TransitLayer {
       const isHead = i === 0, isTail = i === nCars - 1 && nCars > 1;
       q.setFromAxisAngle(up, isTail ? ang + Math.PI : ang);
       const ks = world ? 1 : k;
-      m4.compose(v, q, s.set(world ? 1 : Math.min(k, 1.15), ks, ks));
+      m4.compose(v, q, s.set((world ? 1 : Math.min(k, 1.15)) * blockScale, ks, ks));
       if (tr.id === followId) followPoses.push({ x: v.x, y, z: v.z, ang, len: carLen });
       const batch = isHead || isTail ? cab : mid;
       const idx = batch.push(m4, c, bodyC);
@@ -323,7 +331,10 @@ export function buildTransit(net: Network): TransitLayer {
       lastPpu = -1;
       return allPts;
     },
-    update(t, period, ppu, res, live) {
+    update(t, period, ppu, res, live, viewFocus, radius = Infinity) {
+      cullFocus = viewFocus ?? null;
+      cullR2 = radius * radius;
+      lowDetail = !world && ppu < 2.5;
       if (ppu !== lastPpu) {
         const base = Math.max(3.5, Math.min(10, 1.3 * ppu));
         for (const lv of vis) {

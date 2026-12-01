@@ -155,11 +155,15 @@ export class VehicleBatch {
   readonly livery: THREE.InstancedMesh;
   readonly model: VehicleModel;
   count = 0;
-  constructor(model: VehicleModel, max: number, group: THREE.Object3D, shadow = true) {
+  constructor(model: VehicleModel, max: number, group: THREE.Object3D, shadow = false) {
     this.model = model;
     this.neutral = new THREE.InstancedMesh(model.neutral, new THREE.MeshLambertMaterial({ vertexColors: true }), Math.max(1, max));
     this.body = new THREE.InstancedMesh(model.body, new THREE.MeshLambertMaterial({ color: 0xffffff }), Math.max(1, max));
     this.livery = new THREE.InstancedMesh(model.livery, new THREE.MeshLambertMaterial({ color: 0xffffff }), Math.max(1, max));
+    // One shared, dynamic matrix buffer for all three meshes: uploaded once per frame, not three times.
+    this.neutral.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.body.instanceMatrix = this.neutral.instanceMatrix;
+    this.livery.instanceMatrix = this.neutral.instanceMatrix;
     for (const m of [this.neutral, this.body, this.livery]) { m.frustumCulled = false; m.castShadow = shadow; m.count = 0; group.add(m); }
     this.livery.setColorAt(0, new THREE.Color(0xffffff));
     this.body.setColorAt(0, new THREE.Color(0xffffff));
@@ -169,18 +173,23 @@ export class VehicleBatch {
   /** Adds one vehicle: `band` tints stripes, `bodyColor` tints the body. */
   push(m: THREE.Matrix4, band: THREE.Color, bodyColor: THREE.Color = WHITE): number {
     if (this.count >= this.max) return -1;
-    this.neutral.setMatrixAt(this.count, m);
-    this.body.setMatrixAt(this.count, m);
-    this.livery.setMatrixAt(this.count, m);
+    this.neutral.setMatrixAt(this.count, m); // shared by body + livery
     this.livery.setColorAt(this.count, band);
     this.body.setColorAt(this.count, bodyColor);
     return this.count++;
   }
   end() {
-    this.neutral.count = this.body.count = this.livery.count = this.count;
-    this.neutral.instanceMatrix.needsUpdate = this.body.instanceMatrix.needsUpdate = this.livery.instanceMatrix.needsUpdate = true;
-    if (this.livery.instanceColor) this.livery.instanceColor.needsUpdate = true;
-    if (this.body.instanceColor) this.body.instanceColor.needsUpdate = true;
+    const n = this.count;
+    this.neutral.count = this.body.count = this.livery.count = n;
+    if (!n) return;
+    // Upload only the instances in use this frame.
+    const mat = this.neutral.instanceMatrix;
+    mat.clearUpdateRanges(); mat.addUpdateRange(0, n * 16); mat.needsUpdate = true;
+    for (const c of [this.livery.instanceColor, this.body.instanceColor]) {
+      if (!c) continue;
+      c.setUsage(THREE.DynamicDrawUsage);
+      c.clearUpdateRanges(); c.addUpdateRange(0, n * 3); c.needsUpdate = true;
+    }
   }
   set visible(v: boolean) { this.neutral.visible = this.body.visible = this.livery.visible = v; }
   get visible() { return this.neutral.visible; }

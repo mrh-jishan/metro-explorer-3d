@@ -16,7 +16,8 @@ interface Car { road: number; s: number; dir: 1 | -1; lane: number; speed: numbe
 
 export interface TrafficLayer {
   group: THREE.Group;
-  update(dt: number, period: Period, visible: boolean): void;
+  /** `focus`/`radius`: only cars near the camera are positioned and drawn. */
+  update(dt: number, period: Period, visible: boolean, focus?: THREE.Vector3, radius?: number): void;
 }
 
 const PAINT = [0xffffff, 0xf2f2f0, 0x1f2328, 0x9aa3a8, 0xc8ccd0, 0x23415f, 0x8c1d1d, 0x3d5a40];
@@ -58,7 +59,8 @@ export function buildTraffic(t: TerrainData): TrafficLayer {
   let shown = 0;
   return {
     group,
-    update(dt, period, visible) {
+    update(dt, period, visible, focus, radius = Infinity) {
+      const r2 = radius * radius;
       group.visible = visible;
       if (!visible) return;
       const target = Math.floor(cars.length * DENSITY[period]);
@@ -71,6 +73,11 @@ export function buildTraffic(t: TerrainData): TrafficLayer {
         const L = r.sampler.length;
         car.s += car.dir * car.speed * slow * Math.min(dt, 0.1);
         if (car.s > L || car.s < 0) { car.s = (car.s + L) % L; }
+        if (focus && r2 < Infinity) {
+          r.sampler.at(car.s, a3);
+          const dx = a3[0] - focus.x, dz = a3[1] - focus.z;
+          if (dx * dx + dz * dz > r2) continue;
+        }
         // Heading from points just ahead/behind → smooth steering through corners.
         r.sampler.at(Math.min(L, car.s + 0.35 * car.dir), a3);
         r.sampler.at(Math.max(0, Math.min(L, car.s - 0.35 * car.dir)), b3);

@@ -51,15 +51,14 @@ export class RideController {
   readonly ghost = new THREE.Group();
   private ghostMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75, depthTest: false, depthWrite: false });
   private ghostBoxes: THREE.Mesh[] = [];
-  private occluders: () => THREE.Object3D[] = () => [];
-  private ray = new THREE.Raycaster();
+  private clearFraction: ((from: THREE.Vector3, to: THREE.Vector3) => number) | null = null;
   private pull = 1; // 0..1 fraction of the chase distance kept clear of buildings
   private frameNo = 0;
   private pullTarget = 1;
-  setOccluders(f: () => THREE.Object3D[]) { this.occluders = f; }
+  setOcclusion(f: ((from: THREE.Vector3, to: THREE.Vector3) => number) | null) { this.clearFraction = f; }
 
   constructor() {
-    this.camera = new THREE.PerspectiveCamera(55, 1, 0.3, 4000);
+    this.camera = new THREE.PerspectiveCamera(55, 1, 0.3, 1700); // fog ends at 1500
     this.ghost.renderOrder = 20;
     this.ghost.visible = false;
     // Beacon: a pin above the underground train, visible through everything.
@@ -259,14 +258,10 @@ export class RideController {
     }
     // Above ground: if buildings block the view of the train, move the camera in.
     if (this.view !== 'cab' && !under) {
-      if (this.frameNo++ % 6 === 0) {
+      if (this.frameNo++ % 3 === 0 && this.clearFraction) {
         const target = base.clone().add(new THREE.Vector3(0, 0.4, 0));
-        const toEye = eye.clone().sub(target);
-        const full = toEye.length();
-        this.ray.set(target, toEye.normalize());
-        this.ray.far = full;
-        const hit = this.ray.intersectObjects(this.occluders(), true)[0];
-        this.pullTarget = hit ? Math.max(0.18, (hit.distance - 1.2) / full) : 1;
+        const f = this.clearFraction(target, eye);
+        this.pullTarget = f >= 1 ? 1 : Math.max(0.18, f - 0.05);
       }
       this.pull += (this.pullTarget - this.pull) * (1 - Math.exp(-dt * (this.pullTarget < this.pull ? 10 : 2)));
       const target = base.clone().add(new THREE.Vector3(0, 0.4, 0));

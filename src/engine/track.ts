@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Line, Network } from '../sim/network';
 import { M, PathSampler } from './util';
 
@@ -10,7 +11,7 @@ import { M, PathSampler } from './util';
 const TUNNEL_Y = -2.0;   // shallowest tunnel, ~20 m below street level
 const TUNNEL_STEP = 1.3; // each subway line one level deeper (crossings never intersect)
 const VIADUCT_Y = 1.0;   // ~10 m elevated
-const SURFACE_Y = 0.12;
+const SURFACE_Y = 0.22; // on a low embankment, clear of road surfaces at grade crossings
 const RAMP = 22;         // ~220 m transition
 const STEP = 1.5;
 const TRACK_HALF = 0.5;  // the two tracks sit ±0.5 from the centre line
@@ -128,10 +129,23 @@ export class TrackProfile {
     const uMin = Math.min(...profile.map((p) => p[0])), uSpan = Math.max(...profile.map((p) => p[0])) - uMin || 1;
     const idx: number[] = [];
     const tmp = [0, 0, 0];
-    const steps = Math.max(1, Math.ceil((d1 - d0) / STEP));
+    // Sample at the track's own bends plus every ≤ 6 units (60 m) on straights:
+    // smooth curves at a fraction of the triangles of fixed fine steps.
+    const ds: number[] = [d0];
+    const cum = this.sampler.cum;
+    let last = d0;
+    for (let k = 0; k < cum.length; k++) {
+      const c = cum[k];
+      if (c <= d0 || c >= d1) continue;
+      while (c - last > 6) { last += 6; ds.push(last); }
+      ds.push(c); last = c;
+    }
+    while (d1 - last > 6) { last += 6; ds.push(last); }
+    ds.push(d1);
+    const steps = ds.length - 1;
     const P = profile.length;
     for (let i = 0; i <= steps; i++) {
-      const d = d0 + ((d1 - d0) * i) / steps;
+      const d = ds[i];
       this.sampler.at(d, tmp);
       const nx = Math.sin(tmp[2]), nz = Math.cos(tmp[2]);
       const si = Math.min(this.heights.length - 1, Math.round(d / STEP));
@@ -199,7 +213,7 @@ export class TrackProfile {
       m4.compose(v.set(tmp[0] + nx * lat, y, tmp[1] + nz * lat), q, one);
       arms.setMatrixAt(i, m4);
     });
-    poles.castShadow = arms.castShadow = true;
+    poles.castShadow = arms.castShadow = false;
     g.add(poles, arms);
   }
 
@@ -226,7 +240,7 @@ export class TrackProfile {
         heads.setMatrixAt(i, m4);
         bodies.setColorAt(i, c.setHex(p.c));
       });
-      bodies.castShadow = true;
+      bodies.castShadow = false;
       g.add(bodies, heads);
     }
     if (furniture.length) {
@@ -237,7 +251,7 @@ export class TrackProfile {
       const bm = new THREE.InstancedMesh(benchGeo, new THREE.MeshLambertMaterial({ color: 0x7a8a96 }), Math.max(1, benches.length));
       pillars.forEach((f, i) => { q.setFromAxisAngle(up, f.ang); m4.compose(v.set(f.x, f.y, f.z), q, sc.set(1, f.top - 0.13, 1)); pm.setMatrixAt(i, m4); });
       benches.forEach((f, i) => { q.setFromAxisAngle(up, f.ang); m4.compose(v.set(f.x, f.y, f.z), q, sc.set(1, 1, 1)); bm.setMatrixAt(i, m4); });
-      pm.castShadow = true;
+      pm.castShadow = false;
       g.add(pm, bm);
     }
   }
@@ -291,7 +305,8 @@ export class TrackProfile {
       for (const t of [-TRACK_HALF, TRACK_HALF]) {
         for (const r of [-0.0535, 0.0535]) {
           const x = t + r;
-          add(this.sweep(0, L, [[x - 0.006, 0.012], [x + 0.006, 0.012], [x + 0.006, 0.026], [x + 0.011, 0.026], [x + 0.011, 0.035], [x - 0.011, 0.035], [x - 0.011, 0.026], [x - 0.006, 0.026], [x - 0.006, 0.012], [x - 0.014, 0.012], [x - 0.014, 0.006], [x + 0.014, 0.006], [x + 0.014, 0.012]], true), rail);
+          // Rail: web + head (4-point profile) with a polished running surface on top.
+          add(this.sweep(0, L, [[x - 0.012, 0.006], [x + 0.012, 0.006], [x + 0.01, 0.035], [x - 0.01, 0.035]], true), rail);
           add(this.sweep(0, L, [[x - 0.01, 0.0352], [x + 0.01, 0.0352]]), railTop);
         }
       }
@@ -411,6 +426,7 @@ export class TrackProfile {
       }
     }
     this.addCrowds(g, people, furniture);
+    mergeByMaterial(g);
     return g;
   }
 }
@@ -515,3 +531,39 @@ interface Person { x: number; y: number; z: number; c: number; h: number }
 interface Furniture { x: number; y: number; z: number; ang: number; kind: 'pillar' | 'bench'; top: number }
 /** Clothing: mostly dark office wear, some colour. */
 const PEOPLE = [0x23272c, 0x2c3138, 0x1f2a3a, 0x3a3f45, 0x23272c, 0x4b5057, 0x1c2530, 0xe9e6df, 0x8a6e52, 0x5d7a91, 0xb24a3c, 0x6a7f5a, 0xd8c7a5];
+
+/**
+ * Draw-call reduction: bakes every plain mesh's transform into its geometry
+ * and merges meshes that share a material into one. A line's track, tunnels,
+ * platforms and signs go from thousands of draw calls to a few dozen.
+ */
+function mergeByMaterial(g: THREE.Group) {
+  const buckets = new Map<THREE.Material, THREE.BufferGeometry[]>();
+  const keep: THREE.Object3D[] = [];
+  g.updateMatrixWorld(true);
+  for (const child of [...g.children]) {
+    const mesh = child as THREE.Mesh;
+    if (!mesh.isMesh || (mesh as unknown as THREE.InstancedMesh).isInstancedMesh || Array.isArray(mesh.material)) { keep.push(child); continue; }
+    const mat = mesh.material as THREE.Material;
+    const hasMap = !!(mat as THREE.MeshBasicMaterial).map;
+    let geo = mesh.geometry.clone().applyMatrix4(mesh.matrix);
+    if (geo.index) geo = geo.toNonIndexed();
+    for (const name of Object.keys(geo.attributes)) if (name !== 'position' && name !== 'normal' && !(hasMap && name === 'uv')) geo.deleteAttribute(name);
+    if (!geo.attributes.normal) geo.computeVertexNormals();
+    if (hasMap && !geo.attributes.uv) { keep.push(child); continue; }
+    (buckets.get(mat) ?? buckets.set(mat, []).get(mat)!).push(geo);
+    mesh.geometry.dispose();
+  }
+  g.clear();
+  for (const o of keep) g.add(o);
+  for (const [mat, geos] of buckets) {
+    const merged = mergeGeometries(geos, false);
+    geos.forEach((x) => x.dispose());
+    if (!merged) continue;
+    const m = new THREE.Mesh(merged, mat);
+    m.receiveShadow = true;
+    m.castShadow = false;
+    m.renderOrder = (mat as THREE.Material).transparent ? 2 : 0;
+    g.add(m);
+  }
+}
