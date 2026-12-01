@@ -13,15 +13,19 @@ import { CONFIG } from './config.ts';
 import { REALTIME_CONFIGS } from './cities/tokyo.ts';
 import { OdptCity } from './odpt/service.ts';
 import { BusNetwork } from './odpt/bus.ts';
+import { geocode } from './geocode.ts';
 
 const cities = new Map<string, OdptCity>();
 const busNets = new Map<string, BusNetwork[]>();
+const viewboxes = new Map<string, [number, number, number, number]>();
 for (const [id, cfg] of Object.entries(REALTIME_CONFIGS)) {
   const network = JSON.parse(readFileSync(`src/cities/${id}/network.json`, 'utf8'));
   const c = new OdptCity(cfg, network);
   cities.set(id, c);
   c.loadStatic().catch((e) => console.error(`[odpt] ${id}: ${e.message}`));
   setInterval(() => c.loadStatic(true).catch((e) => console.error(`[odpt] refresh ${id}: ${e.message}`)), CONFIG.staticMaxAgeMs).unref();
+  const [cLat, cLon] = network.center, kx = 111_320 * Math.cos((cLat * Math.PI) / 180), b = network.bounds;
+  viewboxes.set(id, [cLat - b.maxZ / 110_574, cLon + b.minX / kx, cLat - b.minZ / 110_574, cLon + b.maxX / kx]);
   const buses = (cfg.buses ?? []).map((f) => new BusNetwork(f, network.center, network.bounds));
   busNets.set(id, buses);
   const loadBuses = () => Promise.all(buses.map((b) => b.load(id).catch((e) => console.error(`[odpt] buses ${id}: ${e.message}`))));
@@ -88,6 +92,11 @@ const server = createServer(async (req, res) => {
           staticFetchedAt: city.staticFetchedAt,
           contactEmail: CONFIG.contactEmail,
         });
+      case 'geocode': {
+        const q = (url.searchParams.get('q') ?? '').trim();
+        if (q.length < 2 || q.length > 120) return json(res, 400, { error: 'query length' });
+        return json(res, 200, { results: await geocode(q, viewboxes.get(cityId)!) }, 3600);
+      }
       case 'network': {
         const extra = extraNetwork(cityId);
         return extra ? json(res, 200, extra, 600) : json(res, 503, { error: 'bus network still loading' });

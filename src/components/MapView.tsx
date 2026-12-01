@@ -20,7 +20,7 @@ export function MapView({ wide }: { wide: boolean }) {
 
   useEffect(() => {
     const e = createEngine(mapRef.current!, labelsRef.current!, {
-      onPick: (p) => (p.kind === 'train' ? startRide({ trainId: p.id, line: p.line, dir: p.dir }) : go(p.kind, p.id)),
+      onPick: (p) => (p.kind === 'train' ? startRide({ trainId: p.id, line: p.line, dir: p.dir }) : p.kind === 'point' ? go('poi', p.id) : go(p.kind, p.id)),
       onRide: (info) => (rideInfo.value = info),
       onStats: (s) => (perfStats.value = s),
       onFrame: (dt) => {
@@ -69,7 +69,7 @@ export function MapView({ wide }: { wide: boolean }) {
   useSignalEffect(() => { engine.current?.setRideView(rideView.value); });
   useSignalEffect(() => {
     const v = baseRoute.value.view;
-    const panel = ['station', 'place', 'line', 'plan'].includes(v);
+    const panel = ['station', 'place', 'line', 'plan', 'poi'].includes(v);
     const left = v === 'home' || v === 'plan';
     engine.current?.setViewOffset(!wide ? 0 : v === 'home' ? -230 : v === 'plan' ? -200 : panel && !left ? 210 : 0);
     if (v === 'home') engine.current?.overview(true);

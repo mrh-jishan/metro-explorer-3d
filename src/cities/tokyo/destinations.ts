@@ -115,6 +115,27 @@ export const DESTINATIONS: Destination[] = [
     missions: ['shinkansen', 'luggage'],
   },
   {
+    id: 'tokyo-disneyland', name: 'Tokyo Disneyland', nameLocal: '東京ディズニーランド', kind: 'sight', pos: [35.63291, 139.88039], radius: 380, height: 50,
+    model: { archetype: 'theme-park', scale: 6, params: { accent: '#5b8fd6' } },
+    blurb: 'The first Disney park outside the US, opened in 1983 in Urayasu, just across the Tokyo city line. Expect big crowds on weekends and school holidays.',
+    facts: { 'Nearest station': 'Maihama (JR Keiyō Line), 5 min walk', 'From Tokyo Station': 'Keiyō Line ≈ 15 min, about ¥230', Tickets: 'Date-specific, buy online in advance' },
+    tips: ['The Keiyō Line platforms at Tokyo Station are a long walk (about 10 min) from the other JR platforms.', 'The Disney Resort Line monorail links Maihama, the hotels and both parks.'],
+  },
+  {
+    id: 'tokyo-disneysea', name: 'Tokyo DisneySea', nameLocal: '東京ディズニーシー', kind: 'sight', pos: [35.62672, 139.88505], radius: 360, height: 50,
+    model: { archetype: 'theme-park', scale: 5.6, params: { accent: '#3aa59a' } },
+    blurb: 'A nautical-themed park next to Tokyo Disneyland, built around harbours and a volcano.',
+    facts: { 'Nearest station': 'Tokyo DisneySea Station (Disney Resort Line) or Maihama (JR), 15 min walk', Tickets: 'Date-specific, buy online in advance' },
+    tips: ['Arrive before opening for the most popular rides.'],
+  },
+  {
+    id: 'ueno-park', name: 'Ueno Park', nameLocal: '上野恩賜公園', kind: 'park', pos: [35.71482, 139.77339], radius: 60, height: 10,
+    model: { archetype: 'shrine', scale: 0.8 },
+    blurb: 'Museums, a zoo, temples and about 800 cherry trees: one of Tokyo\'s favourite hanami spots in late March.',
+    facts: { 'Nearest station': 'Ueno (Park Exit)', Entry: 'Park free; museums and zoo charge' },
+    tips: ['The Tokyo National Museum is at the north end of the park.'],
+  },
+  {
     id: 'haneda', name: 'Haneda Airport', nameLocal: '羽田空港', kind: 'airport', pos: [35.54936, 139.77984], radius: 900, height: 40,
     model: { archetype: 'airport', scale: 6, params: { big: true } },
     blurb: 'The closest airport to the city: 15 to 30 minutes to central Tokyo by train.',

@@ -9,6 +9,7 @@ import { TimeBar } from './components/TimeBar';
 import { LinesLegend } from './components/LinesLegend';
 import { LinePanel, PlacePanel, StationPanel } from './components/Panels';
 import { PlanPanel } from './components/PlanPanel';
+import { PoiPanel } from './components/PoiPanel';
 import { Costs } from './components/Costs';
 import { About } from './components/About';
 import { MissionCard } from './components/common';
@@ -64,6 +65,7 @@ export function App() {
           {base.view === 'place' && <PlacePanel id={base.args[0]} />}
           {base.view === 'line' && <LinePanel id={base.args[0]} />}
           {base.view === 'plan' && <PlanPanel />}
+          {base.view === 'poi' && <PoiPanel />}
           {base.view === 'missions' && (
             <section class="sheet"><div class="sheet-inner">
               <button class="icon-btn sheet-close" aria-label="Close" onClick={() => go('explore')}>✕</button>

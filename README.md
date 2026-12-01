@@ -32,6 +32,21 @@ npm run check:planner       # sanity-check journeys against known routes
 - **Planner:** several options per trip, labelled Fastest / Cheapest / Fewest
   transfers, including parallel lines (`planOptions` in `src/sim/planner.ts`).
 
+## Search
+
+The top-bar search (shortcut `/`) finds stations, bus stops, lines and
+destinations locally, and any other place through `/api/rt/:city/geocode`
+(OpenStreetMap Nominatim, cached and rate-limited server-side).
+
+## Performance
+
+Measured with the FPS overlay (click it for details). Key techniques: ride
+geometry merged by material, shared range-limited instance buffers for all
+vehicles, shadows only from vehicles, distance culling of vehicles and track,
+single-block trains when zoomed out, label updates only on camera movement,
+a building height grid for camera occlusion, and adaptive resolution that
+holds 60 fps.
+
 ## Ride mode
 
 Board any train and travel with it through the city: click a train on the map,

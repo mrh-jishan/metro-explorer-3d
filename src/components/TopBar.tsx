@@ -1,3 +1,4 @@
+import { Search } from './Search';
 import { useSignal } from '@preact/signals';
 import { availableCities, cityPack } from '../state/city';
 import { level, progress, XP_PER_LEVEL } from '../state/progress';
@@ -39,6 +40,7 @@ export function TopBar() {
           <a key={v} href={href(v)} class={nav === v ? 'active' : ''}>{label}</a>
         ))}
       </nav>
+      <Search />
       <div class="xp-chip" title="Your progress">
         <span class="lv">Lv {lv}</span>
         <span class="xp-meta"><b>{rank}</b><span class="xp-bar"><i style={{ width: `${(into / XP_PER_LEVEL) * 100}%` }} /></span></span>

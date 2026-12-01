@@ -478,4 +478,38 @@ skyscraper(g, _w, p) {
     }
     for (const x of [-L / 2, L / 2]) box(g, 3, deck, 3.2, 0xcfd6da, x, 0, 0);
   },
+
+  /** Generic theme park: plaza, lake, ring of colourful pavilions, a spired centrepiece and a coaster. */
+  'theme-park'(g, water, p) {
+    const accent = hex(p.accent, 0x5b8fd6);
+    box(g, 60, 0.15, 50, 0xe8e0cf, 0, 0, 0);
+    const lake = new THREE.Mesh(new THREE.CircleGeometry(9, 28).rotateX(-Math.PI / 2), water);
+    lake.position.set(-14, 0.2, 10);
+    g.add(lake);
+    // Centrepiece: tiered tower with spires (not modelled on any real building).
+    box(g, 9, 3, 9, 0xf3efe6, 0, 0.15, -4);
+    cyl(g, 2.6, 3, 6, 0xf3efe6, 0, 3.15, -4, 8);
+    const spire = (x: number, z: number, h: number, r: number) => {
+      cyl(g, r, r, h, 0xf3efe6, x, 3.15, z, 8);
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(r * 1.4, h * 0.6, 8), mat(accent));
+      cone.position.set(x, 3.15 + h + h * 0.3, z - 4 - 0);
+      cone.position.z = z;
+      g.add(cone);
+    };
+    spire(0, -4, 7, 1.2);
+    for (const [x, z] of [[-3.6, -7.6], [3.6, -7.6], [-3.6, -0.4], [3.6, -0.4]]) spire(x, z, 3.2, 0.7);
+    // Pavilions around the plaza
+    const colors = [0xf2b84b, 0xe8705a, 0x7ec4a8, 0x9a8fd6, 0xf5d36b, 0x6bb7e8];
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2, r = 20 + (i % 3) * 3;
+      const x = Math.cos(a) * r, z = Math.sin(a) * r * 0.8;
+      box(g, 4 + (i % 2) * 2, 2 + (i % 3), 4, colors[i % colors.length], x, 0.15, z);
+    }
+    // Coaster loop
+    const track = new THREE.Mesh(new THREE.TorusGeometry(4, 0.22, 6, 40), mat(0xd8473a));
+    track.position.set(18, 4.5, -14);
+    track.rotation.y = 0.6;
+    g.add(track);
+    num(p.size, 1);
+  },
 };

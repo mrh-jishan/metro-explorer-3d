@@ -14,6 +14,7 @@ const WALK_M_PER_MIN = 80;
 
 function nearestStations(net: Network, xz: [number, number], n = 3) {
   return net.stations
+    .filter((s) => !s.lines.every((l) => net.line[l]?.mode === 'bus'))
     .map((s) => ({ s, d: Math.hypot(s.pos[0] - xz[0], s.pos[1] - xz[1]) }))
     .sort((a, b) => a.d - b.d)
     .slice(0, n);

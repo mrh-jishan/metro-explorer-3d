@@ -6,10 +6,10 @@ import { planOptions, type Journey, type JourneyOption } from '../sim/planner';
 // ---------------------------------------------------------------- routing
 // Hash routes are city-scoped: #/{city}/{view}/{arg}/{arg2}
 
-export type View = 'home' | 'explore' | 'station' | 'place' | 'line' | 'plan' | 'missions' | 'costs' | 'mission' | 'about';
+export type View = 'home' | 'explore' | 'station' | 'place' | 'line' | 'plan' | 'missions' | 'costs' | 'mission' | 'about' | 'poi';
 export interface Route { city?: string; view: View; args: string[] }
 
-const VIEWS = new Set<View>(['explore', 'station', 'place', 'line', 'plan', 'missions', 'costs', 'mission', 'about']);
+const VIEWS = new Set<View>(['explore', 'station', 'place', 'line', 'plan', 'missions', 'costs', 'mission', 'about', 'poi']);
 
 export function parseHash(hash = location.hash): Route {
   const [city, v, ...args] = hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent);
@@ -42,6 +42,7 @@ export type Selection =
   | { kind: 'station'; id: string }
   | { kind: 'place'; id: string }
   | { kind: 'line'; id: string }
+  | { kind: 'point'; id: string; lat: number; lon: number }
   | null;
 
 export const selection = computed<Selection>(() => {
@@ -51,6 +52,7 @@ export const selection = computed<Selection>(() => {
   if (r.view === 'station') return { kind: 'station', id };
   if (r.view === 'place') return { kind: 'place', id };
   if (r.view === 'line') return { kind: 'line', id };
+  if (r.view === 'poi') { const [lat, lon] = id.split(',').map(Number); if (Number.isFinite(lat) && Number.isFinite(lon)) return { kind: 'point', id, lat, lon }; }
   return null;
 });
 

@@ -4,7 +4,7 @@ import type { Network } from '../../sim/network';
 import { makeProjection } from '../../core/projection';
 import { M } from '../util';
 
-export type Pick = { kind: 'station' | 'place' | 'line'; id: string } | { kind: 'train'; id: string; line: string; dir: 0 | 1 };
+export type Pick = { kind: 'station' | 'place' | 'line'; id: string } | { kind: 'train'; id: string; line: string; dir: 0 | 1 } | { kind: 'point'; id: string; lat: number; lon: number };
 
 interface Label { el: HTMLButtonElement; pos: THREE.Vector3; priority: number; w: number; pick: Pick; minZoom: number; bus?: boolean }
 

@@ -13,6 +13,7 @@ import { buildLabels, type Pick } from './layers/labels';
 import { RealBuildings } from './layers/realBuildings';
 import { HeightField } from './heightfield';
 import { M, disposeTree } from './util';
+import { makeProjection } from '../core/projection';
 import { RideController, type RideInfo, type RideRequest, type RideView } from './ride';
 
 export type { Pick, RideInfo, RideRequest, RideView };
@@ -121,6 +122,7 @@ export function createEngine(container: HTMLElement, labelLayer: HTMLElement, ho
   let procHeights: HeightField | null = null;
   let labels: ReturnType<typeof buildLabels> | null = null;
   let net: Network | null = null;
+  let packCenter: [number, number] = [0, 0];
   let bounds = { minX: -1000, maxX: 1000, minZ: -1000, maxZ: 1000 };
   let layerState: EngineLayers = { traffic: true, buildings: true, trains: true, buses: true, labels: true };
 
@@ -321,6 +323,7 @@ export function createEngine(container: HTMLElement, labelLayer: HTMLElement, ho
       realBuildings = pack.realBuildings?.length ? new RealBuildings(pack.network.center, pack.realBuildings) : null;
       labels?.dispose();
       net = network;
+      packCenter = pack.network.center;
       cityRoot = new THREE.Group();
       terrain = buildTerrain(pack.terrain);
       transit = buildTransit(network);
@@ -360,6 +363,12 @@ export function createEngine(container: HTMLElement, labelLayer: HTMLElement, ho
         selRing.scale.setScalar(r * 0.8);
         selRing.position.set(pos.x, 0.3, pos.z);
         flyTo(pos.x, pos.z, Math.min(30, Math.max(3, 900 / Math.max(r, 20))));
+      } else if (p.kind === 'point') {
+        const [x, z] = makeProjection(packCenter).toXZ([p.lat, p.lon]);
+        selRing.visible = true;
+        selRing.scale.setScalar(6);
+        selRing.position.set(x * M, 0.4, z * M);
+        flyTo(x * M, z * M, 9);
       } else if (p.kind === 'line') {
         const l = net.line[p.id];
         if (l) fitPoints(l.net.path.map(([x, z]) => [x * M, z * M] as XZ), 1.2);
