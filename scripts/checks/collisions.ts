@@ -7,12 +7,14 @@ import { LINES, OPERATORS } from '../../src/cities/tokyo/lines';
 import network from '../../src/cities/tokyo/network.json';
 import { buildNetwork, trainsOn, type TrainState } from '../../src/sim/network';
 import { dispatch } from '../../src/sim/dispatch';
-import { PathSampler, M } from '../../src/engine/util';
-import { TrackProfile, solveCorridors } from '../../src/engine/track';
+import { PathSampler, M, smoothPath } from '../../src/engine/util';
+import { TrackProfile, assignDepthLevels, solveCorridors } from '../../src/engine/track';
 
 const net = buildNetwork({ lines: LINES, operators: OPERATORS, network } as never);
 const rail = net.lines.filter((l) => l.mode !== 'bus');
-const tracks = new Map(rail.map((l, i) => [l.id, new TrackProfile(l, new PathSampler(l.net.path.map(([x, z]) => [x * M, z * M])), 0.6, l.mode === 'metro' ? i : 0)]));
+const levels = assignDepthLevels(rail.map((l) => ({ id: l.id, mode: l.mode, net: l.net })));
+console.log('subway depth levels:', [...levels].map(([k, v]) => `${k}${v}`).join(' '));
+const tracks = new Map(rail.map((l) => [l.id, new TrackProfile(l, new PathSampler(smoothPath(l.net.path.map(([x, z]) => [x * M, z * M] as [number, number]), 3, !!l.loop), l.net.length * M), 0.6, levels.get(l.id) ?? 0)]));
 solveCorridors([...tracks.values()]);
 for (const t of tracks.values()) t.setWorld(true);
 

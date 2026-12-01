@@ -10,10 +10,13 @@ export class PathSampler {
   readonly pts: XZ[];
   readonly cum: Float64Array;
   readonly length: number;
-  constructor(pts: XZ[]) {
+  /** `targetLength`: rescale distances so a smoothed path keeps the original chainage. */
+  constructor(pts: XZ[], targetLength?: number) {
     this.pts = pts;
     this.cum = new Float64Array(pts.length);
     for (let i = 1; i < pts.length; i++) this.cum[i] = this.cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    const raw = this.cum[pts.length - 1] ?? 0;
+    if (targetLength && raw > 0) { const k = targetLength / raw; for (let i = 0; i < this.cum.length; i++) this.cum[i] *= k; }
     this.length = this.cum[pts.length - 1] ?? 0;
   }
   /** Writes [x, z, angle] for distance d into out. */
@@ -111,4 +114,28 @@ export function waterMaterial(tileUnits: number): THREE.MeshLambertMaterial {
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
   return new THREE.MeshLambertMaterial({ map: tex });
+}
+
+/**
+ * Corner cutting (Chaikin): turns a polyline with sharp vertices into a smooth
+ * curve. Long straight segments are left straight; corners become arcs.
+ * Endpoints are kept; `closed` for loop lines.
+ */
+export function smoothPath(pts: XZ[], iterations = 3, closed = false): XZ[] {
+  let p = pts;
+  for (let it = 0; it < iterations; it++) {
+    const out: XZ[] = closed ? [] : [p[0]];
+    const n = p.length;
+    const segs = closed ? n : n - 1;
+    for (let i = 0; i < segs; i++) {
+      const a = p[i], b = p[(i + 1) % n];
+      const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      // Cut at most ~25 m from each corner so long straights stay straight.
+      const t = Math.min(0.25, 2.5 / Math.max(len, 1e-6));
+      out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], [a[0] + (b[0] - a[0]) * (1 - t), a[1] + (b[1] - a[1]) * (1 - t)]);
+    }
+    if (!closed) out.push(p[n - 1]);
+    p = out;
+  }
+  return p;
 }

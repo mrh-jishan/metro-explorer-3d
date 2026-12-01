@@ -9,7 +9,7 @@ import { M, PathSampler } from './util';
  * and surface platforms. Distances are in world units (1 = 10 m).
  */
 const TUNNEL_Y = -2.0;   // shallowest tunnel, ~20 m below street level
-const TUNNEL_STEP = 1.3; // each subway line one level deeper (crossings never intersect)
+const TUNNEL_STEP = 0.85; // one level per depth colour (~8.5 m; trains are ~4.3 m tall)
 const VIADUCT_Y = 1.0;   // ~10 m elevated
 const SURFACE_Y = 0.22; // on a low embankment, clear of road surfaces at grade crossings
 const RAMP = 22;         // ~220 m transition
@@ -47,7 +47,7 @@ export class TrackProfile {
     this.sampler = sampler;
     this.mapY = mapY;
     // Four main levels, plus a per-line sub-level so no two lines share a depth (no coplanar halls = no flicker).
-    this.depth = TUNNEL_Y - (depthLevel % 4) * TUNNEL_STEP - Math.floor(depthLevel / 4) * 0.65;
+    this.depth = TUNNEL_Y - depthLevel * TUNNEL_STEP;
     const net = line.net;
     const L = sampler.length;
     this.bridges = merge((net.bridges ?? []).map(([a, b]) => [a * M, b * M] as Interval));
@@ -110,16 +110,16 @@ export class TrackProfile {
   heightAtIndex(k: number) { return this.heights[Math.max(0, Math.min(this.heights.length - 1, k))]; }
 
   /** Raise the track around sample k (flyover over a crossing line), with ramps. */
-  addFlyover(k: number, lift: number) {
+  /** Raise (dir 1) or lower (dir -1) the track over samples k0..k1, with ramps either side. */
+  addFlyover(k0: number, k1: number, lift: number, dir: 1 | -1) {
     const RAMP_N = 18; // ~270 m ramps
-    for (let m = Math.max(0, k - RAMP_N - 4); m <= Math.min(this.heights.length - 1, k + RAMP_N + 4); m++) {
-      const dist = Math.max(0, Math.abs(m - k) - 4);
+    const n = this.heights.length;
+    for (let m = Math.max(0, k0 - RAMP_N); m <= Math.min(n - 1, k1 + RAMP_N); m++) {
+      const dist = m < k0 ? k0 - m : m > k1 ? m - k1 : 0;
       const t = Math.max(0, 1 - dist / RAMP_N);
-      const add = lift * t * t * (3 - 2 * t);
-      // Underground lines dive instead of climbing.
-      if (this.heights[m] < -0.5) this.heights[m] -= add; else this.heights[m] += add;
+      this.heights[m] += dir * lift * t * t * (3 - 2 * t);
     }
-    this.bridges.push([Math.max(0, (k - 4) * STEP), Math.min(this.sampler.length, (k + 4) * STEP)]);
+    if (dir > 0) this.bridges.push([Math.max(0, k0 * STEP), Math.min(this.sampler.length, k1 * STEP)]);
   }
 
   /** Lateral offset of this line's track in ride mode (shared corridors). */
@@ -464,8 +464,8 @@ export const RIDE_CONST = { TUNNEL_Y, TRACK_HALF };
  */
 export function solveCorridors(tracks: TrackProfile[]) {
   const CELL = 2;
-  const STEP_U = 1.5; // lane spacing (double track ±0.5 + train width + clearance)
-  const MIN_SEP = 1.4; // closest two shifted centre lines may come
+  const STEP_U = 1.7; // lane spacing (double track ±0.5 + train width + clearance)
+  const MIN_SEP = 1.6; // closest two shifted centre lines may come
   const CANDS = [0, STEP_U, -STEP_U, 2 * STEP_U, -2 * STEP_U, 3 * STEP_U, -3 * STEP_U];
   const grid = new Map<string, { line: number; k: number; x: number; z: number; ang: number; y: number }[]>();
   const tmp = [0, 0, 0];
@@ -514,22 +514,26 @@ export function solveCorridors(tracks: TrackProfile[]) {
       const kk = key(px, pz);
       (grid.get(kk) ?? grid.set(kk, []).get(kk)!).push({ line: li, k, x: px, z: pz, ang: a, y: tr.heightAtIndex(k) });
     }
-    // Crossings at (nearly) the same height: this line passes over / under on a flyover.
-    let lastFly = -100;
+    // Conflicts with already-placed lines at (nearly) the same height: find each
+    // contiguous run and pass over it (or, underground, under it) on a flyover.
+    const clash = new Int8Array(n); // 1 go up, -1 go down
     for (let k = 0; k < n; k++) {
-      if (k - lastFly < 30) continue;
       const [x, z, a] = pts[k];
       const u = tr.lateral[k], px = x + Math.sin(a) * u, pz = z + Math.cos(a) * u, y = tr.heightAtIndex(k);
       const gx = Math.floor(px / CELL), gz = Math.floor(pz / CELL);
-      let hit = false;
-      for (let dx = -1; dx <= 1 && !hit; dx++) for (let dz = -1; dz <= 1 && !hit; dz++) {
+      for (let dx = -1; dx <= 1 && !clash[k]; dx++) for (let dz = -1; dz <= 1 && !clash[k]; dz++) {
         for (const p of grid.get(`${gx + dx},${gz + dz}`) ?? []) {
-          if (p.line === li) continue;
-          if (Math.abs(p.y - y) > 0.75) continue;
-          if ((p.x - px) ** 2 + (p.z - pz) ** 2 < 1.6 * 1.6) { hit = true; break; }
+          if (p.line === li || Math.abs(p.y - y) > 0.75) continue;
+          if ((p.x - px) ** 2 + (p.z - pz) ** 2 < 2.1 * 2.1) { clash[k] = y < -0.5 && p.y > y ? -1 : 1; break; }
         }
       }
-      if (hit) { tr.addFlyover(k, 0.85); lastFly = k; }
+    }
+    for (let k = 0; k < n;) {
+      if (!clash[k]) { k++; continue; }
+      let e = k;
+      while (e + 1 < n && clash.slice(e + 1, Math.min(n, e + 7)).some(Boolean)) e++;
+      tr.addFlyover(Math.max(0, k - 3), Math.min(n - 1, e + 3), 0.95, clash[k] as 1 | -1);
+      k = e + 1;
     }
   });
 }
@@ -615,4 +619,39 @@ function mergeByMaterial(g: THREE.Group) {
     m.renderOrder = (mat as THREE.Material).transparent ? 2 : 0;
     g.add(m);
   }
+}
+
+/**
+ * Depth levels for subway lines: greedy colouring of the "crosses or runs
+ * alongside" graph, so any two subway lines that meet are on different levels.
+ */
+export function assignDepthLevels(lines: { id: string; mode: string; net: { path: [number, number][] } }[]): Map<string, number> {
+  const metro = lines.filter((l) => l.mode === 'metro');
+  const CELL = 40; // metres
+  const cells = metro.map((l) => {
+    const set = new Set<string>();
+    const p = l.net.path;
+    for (let i = 0; i < p.length - 1; i++) {
+      const [ax, az] = p[i], [bx, bz] = p[i + 1];
+      const steps = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / (CELL / 2)));
+      for (let s = 0; s <= steps; s++) {
+        const x = ax + ((bx - ax) * s) / steps, z = az + ((bz - az) * s) / steps;
+        for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) set.add(`${Math.floor(x / CELL) + dx},${Math.floor(z / CELL) + dz}`);
+      }
+    }
+    return set;
+  });
+  const meets = (a: number, b: number) => { for (const c of cells[a]) if (cells[b].has(c)) return true; return false; };
+  const degree = metro.map((_, i) => metro.reduce((d, __, j) => d + (i !== j && meets(i, j) ? 1 : 0), 0));
+  const order = metro.map((_, i) => i).sort((a, b) => degree[b] - degree[a]);
+  const level = new Map<string, number>();
+  const lv: number[] = [];
+  for (const i of order) {
+    const taken = new Set<number>();
+    for (let j = 0; j < metro.length; j++) if (lv[j] !== undefined && meets(i, j)) taken.add(lv[j]);
+    let c = 0; while (taken.has(c)) c++;
+    lv[i] = c;
+    level.set(metro[i].id, c);
+  }
+  return level;
 }

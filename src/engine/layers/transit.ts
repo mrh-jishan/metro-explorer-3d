@@ -9,9 +9,9 @@ import type { XZ } from '../../core/projection';
 import { trainsOn, type Line, type Network, type TrainState } from '../../sim/network';
 import { dispatch } from '../../sim/dispatch';
 import type { Journey } from '../../sim/planner';
-import { M, PathSampler } from '../util';
+import { M, PathSampler, smoothPath } from '../util';
 import { bus, gangway, highSpeedCar, railCar, VehicleBatch } from '../models';
-import { TrackProfile, solveCorridors } from '../track';
+import { TrackProfile, assignDepthLevels, solveCorridors } from '../track';
 
 const MODE_W: Record<string, number> = { metro: 1.4, rail: 1.7, monorail: 1.3, tram: 1, highspeed: 2, bus: 0.8 };
 export const LINE_Y = 0.6;
@@ -77,10 +77,13 @@ export function buildTransit(net: Network): TransitLayer {
   const tracks: Record<string, TrackProfile> = {};
 
   const busSegs: number[] = [];
-  let railIndex = 0, metroIndex = 0;
+  let railIndex = 0;
+  const depthLevel = assignDepthLevels(net.lines.map((l) => ({ id: l.id, mode: l.mode, net: l.net })));
   net.lines.forEach((l) => {
-    const pts = l.net.path.map(([x, z]) => [x * M, z * M] as XZ);
-    const sampler = new PathSampler(pts);
+    const raw = l.net.path.map(([x, z]) => [x * M, z * M] as XZ);
+    // Rail runs on smooth curves (not OSM's straight segments); chainage is preserved.
+    const pts = l.mode === 'bus' ? raw : smoothPath(raw, 3, !!l.loop);
+    const sampler = new PathSampler(pts, l.mode === 'bus' ? undefined : l.net.length * M);
     samplers[l.id] = sampler;
     if (l.mode === 'bus') {
       // Buses: one merged thin layer instead of hundreds of line objects.
@@ -92,7 +95,7 @@ export function buildTransit(net: Network): TransitLayer {
       return;
     }
     const y = LINE_Y + railIndex++ * 0.015;
-    const track = new TrackProfile(l, sampler, y, l.mode === 'metro' ? metroIndex++ : 0);
+    const track = new TrackProfile(l, sampler, y, depthLevel.get(l.id) ?? 0);
     tracks[l.id] = track;
     const [casing, casingMat] = lineObject(pts, y - 0.005, 0xffffff);
     const [obj, mat] = lineObject(pts, y, l.color);
