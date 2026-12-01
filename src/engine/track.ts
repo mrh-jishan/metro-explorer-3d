@@ -7,7 +7,8 @@ import { M, PathSampler } from './util';
  * track furniture: ballast and rails, tunnels with lit stations, viaducts,
  * and surface platforms. Distances are in world units (1 = 10 m).
  */
-const TUNNEL_Y = -2.4;   // ~24 m below street level
+const TUNNEL_Y = -2.0;   // shallowest tunnel, ~20 m below street level
+const TUNNEL_STEP = 1.3; // each subway line one level deeper (crossings never intersect)
 const VIADUCT_Y = 1.0;   // ~10 m elevated
 const SURFACE_Y = 0.12;
 const RAMP = 22;         // ~220 m transition
@@ -34,20 +35,40 @@ export class TrackProfile {
   readonly tunnels: Interval[];
   readonly bridges: Interval[];
   private heights: Float32Array;
+  /** Lateral offset (units) from the shared-corridor solver, per STEP sample. */
+  lateral: Float32Array;
+  private readonly depth: number;
   private world = false;
   private group: THREE.Group | null = null;
 
-  constructor(line: Line, sampler: PathSampler, mapY: number) {
+  constructor(line: Line, sampler: PathSampler, mapY: number, depthLevel = 0) {
     this.line = line;
     this.sampler = sampler;
     this.mapY = mapY;
+    this.depth = TUNNEL_Y - depthLevel * TUNNEL_STEP;
     const net = line.net;
     const L = sampler.length;
-    // Without data, subways are assumed underground and everything else at grade.
-    const tunnels = net.tunnels ? net.tunnels.map(([a, b]) => [a * M, b * M] as Interval) : line.mode === 'metro' ? [[0, L] as Interval] : [];
-    this.tunnels = merge(tunnels);
     this.bridges = merge((net.bridges ?? []).map(([a, b]) => [a * M, b * M] as Interval));
+    let tunnels: Interval[];
+    if (line.mode === 'metro') {
+      // OSM often leaves short tunnel pieces untagged: a subway is underground
+      // everywhere except where it is mapped on a bridge/viaduct.
+      tunnels = [];
+      let cur = 0;
+      for (const [a, b] of this.bridges) { if (a - RAMP > cur) tunnels.push([cur, a - RAMP]); cur = b + RAMP; }
+      if (cur < L) tunnels.push([cur, L]);
+    } else {
+      tunnels = (net.tunnels ?? []).map(([a, b]) => [a * M, b * M] as Interval);
+    }
+    // Close small gaps (< 300 m) between tunnel pieces.
+    tunnels = merge(tunnels).reduce<Interval[]>((acc, iv) => {
+      const last = acc[acc.length - 1];
+      if (last && iv[0] - last[1] < 30) last[1] = iv[1]; else acc.push([iv[0], iv[1]]);
+      return acc;
+    }, []);
+    this.tunnels = tunnels.filter(([a, b]) => b - a > 3);
     const n = Math.ceil(L / STEP) + 1;
+    this.lateral = new Float32Array(n);
     this.heights = new Float32Array(n);
     for (let i = 0; i < n; i++) this.heights[i] = this.computeY(i * STEP);
   }
@@ -65,7 +86,7 @@ export class TrackProfile {
       return t * t * (3 - 2 * t);
     };
     const tu = ramp(this.tunnels), br = ramp(this.bridges);
-    return SURFACE_Y + (TUNNEL_Y - SURFACE_Y) * tu + (VIADUCT_Y - SURFACE_Y) * br * (1 - tu);
+    return SURFACE_Y + (this.depth - SURFACE_Y) * tu + (VIADUCT_Y - SURFACE_Y) * br * (1 - tu);
   }
 
   setWorld(on: boolean) { this.world = on; }
@@ -77,6 +98,13 @@ export class TrackProfile {
     const i = Math.max(0, Math.min(this.heights.length - 1, d / STEP));
     const i0 = Math.floor(i), i1 = Math.min(this.heights.length - 1, i0 + 1);
     return this.heights[i0] + (this.heights[i1] - this.heights[i0]) * (i - i0);
+  }
+
+  /** Lateral offset of this line's track in ride mode (shared corridors). */
+  latAt(d: number): number {
+    if (!this.world) return 0;
+    const i = Math.max(0, Math.min(this.lateral.length - 1, Math.round(d / STEP)));
+    return this.lateral[i];
   }
 
   undergroundAt(d: number): boolean {
@@ -99,8 +127,10 @@ export class TrackProfile {
       const d = d0 + ((d1 - d0) * i) / steps;
       this.sampler.at(d, tmp);
       const nx = Math.sin(tmp[2]), nz = Math.cos(tmp[2]);
-      const y = this.heights[Math.min(this.heights.length - 1, Math.round(d / STEP))] + yOff;
-      for (const [u, vv] of profile) pos.push(tmp[0] + nx * u, y + vv, tmp[1] + nz * u);
+      const si = Math.min(this.heights.length - 1, Math.round(d / STEP));
+      const y = this.heights[si] + yOff;
+      const lat = this.lateral[si];
+      for (const [u, vv] of profile) pos.push(tmp[0] + nx * (u + lat), y + vv, tmp[1] + nz * (u + lat));
       if (i > 0) {
         const segs = closed ? P : P - 1;
         for (let k = 0; k < segs; k++) {
@@ -168,7 +198,8 @@ export class TrackProfile {
         const y = this.heights[Math.min(this.heights.length - 1, Math.round(d / STEP))];
         if (y < -0.6) continue;
         const portal = new THREE.Mesh(new THREE.BoxGeometry(0.4, 1.6, 3.2), deckMat);
-        portal.position.set(tmp[0], y + 0.9, tmp[1]);
+        const pl = this.lateral[Math.min(this.lateral.length - 1, Math.round(d / STEP))];
+        portal.position.set(tmp[0] + Math.sin(tmp[2]) * pl, y + 0.9, tmp[1] + Math.cos(tmp[2]) * pl);
         portal.rotation.y = tmp[2];
         g.add(portal);
       }
@@ -183,7 +214,8 @@ export class TrackProfile {
         const y = this.heights[Math.round(d / STEP)];
         if (y < 0.4) continue;
         const p = new THREE.Mesh(new THREE.BoxGeometry(0.5, y, 0.7), deckMat);
-        p.position.set(tmp[0], y / 2 - 0.15, tmp[1]);
+        const pl = this.lateral[Math.round(d / STEP)];
+        p.position.set(tmp[0] + Math.sin(tmp[2]) * pl, y / 2 - 0.15, tmp[1] + Math.cos(tmp[2]) * pl);
         p.rotation.y = tmp[2];
         p.castShadow = true;
         g.add(p);
@@ -223,7 +255,8 @@ export class TrackProfile {
         const plane = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.4), new THREE.MeshBasicMaterial({ map: tex }));
         const nx = Math.sin(tmp[2]), nz = Math.cos(tmp[2]);
         const off = underground ? 1.58 : 0.29;
-        plane.position.set(tmp[0] + nx * off * sideSign, y + (underground ? 0.75 : 0.45), tmp[1] + nz * off * sideSign);
+        const sl = this.lateral[Math.min(this.lateral.length - 1, Math.round(d / STEP))];
+        plane.position.set(tmp[0] + nx * (off * sideSign + sl), y + (underground ? 0.75 : 0.45), tmp[1] + nz * (off * sideSign + sl));
         plane.rotation.y = tmp[2] + (sideSign > 0 ? Math.PI : 0);
         g.add(plane);
       }
@@ -233,3 +266,55 @@ export class TrackProfile {
 }
 
 export const RIDE_CONST = { TUNNEL_Y, TRACK_HALF };
+
+/**
+ * Lines that run along the same corridor (shared tracks such as Fukutoshin /
+ * Yūrakuchō, or parallel JR lines) would be drawn on top of each other. Each
+ * later line is shifted sideways by one track-pair width where it runs within
+ * ~12 m of an earlier line for more than ~150 m. Offsets ease in and out.
+ */
+export function solveCorridors(tracks: TrackProfile[]) {
+  const CELL = 2;
+  const WIDTH = 2.4; // one double-track corridor (~24 m)
+  const grid = new Map<string, { line: number; ang: number }[]>();
+  const tmp = [0, 0, 0];
+  const key = (x: number, z: number) => `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`;
+  tracks.forEach((tr, li) => {
+    const n = tr.lateral.length;
+    const slots = new Int8Array(n);
+    for (let k = 0; k < n; k++) {
+      tr.sampler.at(k * STEP, tmp);
+      const x = tmp[0], z = tmp[1], a = tmp[2];
+      const near = new Set<number>();
+      const gx = Math.floor(x / CELL), gz = Math.floor(z / CELL);
+      for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
+        for (const p of grid.get(`${gx + dx},${gz + dz}`) ?? []) {
+          // Parallel (or anti-parallel) only: ignore crossings.
+          if (Math.abs(Math.sin(p.ang - a)) < 0.35) near.add(p.line);
+        }
+      }
+      slots[k] = near.size;
+    }
+    // Ignore short contacts (crossings, junctions): need a run of ≥ 10 samples.
+    for (let k = 0; k < n;) {
+      let j = k;
+      while (j < n && slots[j] === slots[k]) j++;
+      if (slots[k] > 0 && j - k < 10) for (let m = k; m < j; m++) slots[m] = k > 0 ? slots[k - 1] : 0;
+      k = j;
+    }
+    // Smooth (±15 samples ≈ ±220 m) so trains glide across.
+    const raw = Float32Array.from(slots, (v) => v * WIDTH);
+    const R = 15;
+    for (let k = 0; k < n; k++) {
+      let sum = 0, c = 0;
+      for (let m = Math.max(0, k - R); m <= Math.min(n - 1, k + R); m++) { sum += raw[m]; c++; }
+      tr.lateral[k] = sum / c;
+    }
+    // Register this line for the lines after it.
+    for (let k = 0; k < n; k += 1) {
+      tr.sampler.at(k * STEP, tmp);
+      const kk = key(tmp[0], tmp[1]);
+      (grid.get(kk) ?? grid.set(kk, []).get(kk)!).push({ line: li, ang: tmp[2] });
+    }
+  });
+}

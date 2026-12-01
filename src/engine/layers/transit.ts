@@ -10,7 +10,7 @@ import { trainsOn, type Line, type Network, type TrainState } from '../../sim/ne
 import type { Journey } from '../../sim/planner';
 import { M, PathSampler } from '../util';
 import { bus, highSpeedCar, railCar, VehicleBatch } from '../models';
-import { TrackProfile } from '../track';
+import { TrackProfile, solveCorridors } from '../track';
 
 const MODE_W: Record<string, number> = { metro: 1.4, rail: 1.7, monorail: 1.3, tram: 1, highspeed: 2, bus: 0.8 };
 export const LINE_Y = 0.6;
@@ -54,6 +54,15 @@ function lineObject(pts: XZ[], y: number, color: THREE.ColorRepresentation): [Li
   return [obj, mat];
 }
 
+/** PathSampler.at, but extrapolated along the end tangent beyond either end. */
+function atExt(sp: PathSampler, d: number, out: number[]) {
+  const L = sp.length;
+  const c = Math.max(0, Math.min(L, d));
+  sp.at(c, out);
+  const extra = d - c;
+  if (extra) { out[0] += Math.cos(out[2]) * extra; out[1] -= Math.sin(out[2]) * extra; }
+}
+
 export function buildTransit(net: Network): TransitLayer {
   const group = new THREE.Group();
   const vis: LineVis[] = [];
@@ -61,7 +70,7 @@ export function buildTransit(net: Network): TransitLayer {
   const tracks: Record<string, TrackProfile> = {};
 
   const busSegs: number[] = [];
-  let railIndex = 0;
+  let railIndex = 0, metroIndex = 0;
   net.lines.forEach((l) => {
     const pts = l.net.path.map(([x, z]) => [x * M, z * M] as XZ);
     const sampler = new PathSampler(pts);
@@ -76,7 +85,7 @@ export function buildTransit(net: Network): TransitLayer {
       return;
     }
     const y = LINE_Y + railIndex++ * 0.015;
-    const track = new TrackProfile(l, sampler, y);
+    const track = new TrackProfile(l, sampler, y, l.mode === 'metro' ? metroIndex++ % 4 : 0);
     tracks[l.id] = track;
     const [casing, casingMat] = lineObject(pts, y - 0.005, 0xffffff);
     const [obj, mat] = lineObject(pts, y, l.color);
@@ -86,6 +95,7 @@ export function buildTransit(net: Network): TransitLayer {
     vis.push({ line: l, sampler, track, obj, mat, casing, casingMat, y });
   });
   const visById = new Map(vis.map((v) => [v.line.id, v]));
+  solveCorridors(vis.filter((v) => v.line.mode !== 'bus').map((v) => v.track));
   let busMat: LineMaterial | null = null;
   let busLines: LineSegments2 | null = null;
   if (busSegs.length) {
@@ -201,16 +211,19 @@ export function buildTransit(net: Network): TransitLayer {
       const front = headD - sign * i * (carLen + CAR_GAP);
       const back = front - sign * carLen;
       const wrap = (d: number) => (l.loop ? ((d % L) + L) % L : Math.max(0, Math.min(L, d)));
-      lv.sampler.at(wrap(front), a3);
-      lv.sampler.at(wrap(back), b3);
+      // Past a terminus, extend straight along the end of the track (cars never stack up).
+      atExt(lv.sampler, l.loop ? wrap(front) : front, a3);
+      atExt(lv.sampler, l.loop ? wrap(back) : back, b3);
       // Heading points from the rear bogie to the front bogie.
       let dx = a3[0] - b3[0], dz = a3[1] - b3[1];
       if (Math.abs(dx) + Math.abs(dz) < 1e-6) { dx = Math.cos(a3[2]) * sign; dz = -Math.sin(a3[2]) * sign; }
       const ang = Math.atan2(-dz, dx);
       const cx = (a3[0] + b3[0]) / 2, cz = (a3[1] + b3[1]) / 2;
       const nx = Math.sin(a3[2]), nz = Math.cos(a3[2]); // perpendicular to the track tangent
-      const y = lv.track.yAt(wrap((front + back) / 2)) + (world ? 0 : 0.1);
-      v.set(cx + nx * side, y, cz + nz * side);
+      const dMid = wrap((front + back) / 2);
+      const y = lv.track.yAt(dMid) + (world ? 0 : 0.1);
+      const lat = side + lv.track.latAt(dMid);
+      v.set(cx + nx * lat, y, cz + nz * lat);
       // Rear cab car faces backwards.
       const isHead = i === 0, isTail = i === nCars - 1 && nCars > 1;
       q.setFromAxisAngle(up, isTail ? ang + Math.PI : ang);
