@@ -58,7 +58,7 @@ export class RideController {
   setOcclusion(f: ((from: THREE.Vector3, to: THREE.Vector3) => number) | null) { this.clearFraction = f; }
 
   constructor() {
-    this.camera = new THREE.PerspectiveCamera(55, 1, 0.3, 1700); // fog ends at 1500
+    this.camera = new THREE.PerspectiveCamera(55, 1, 0.5, 1700); // fog ends at 1500; larger near plane = finer depth precision
     this.ghost.renderOrder = 20;
     this.ghost.visible = false;
     // Beacon: a pin above the underground train, visible through everything.
@@ -240,11 +240,11 @@ export class RideController {
     } else if (this.view === 'chase' && under) {
       // Inside the tunnel: ride above the second car (cars follow the track,
       // so the camera stays inside the tunnel on curves), looking past the cab.
-      const c1 = poses[1] ?? poses[0];
+      // Above the third car, high in the tunnel (ceiling ~1.05 above the rails), looking down the line.
+      const c1 = poses[2] ?? poses[poses.length - 1];
       if (c1) {
-        const f1 = new THREE.Vector3(Math.cos(c1.ang), 0, -Math.sin(c1.ang));
-        eye = new THREE.Vector3(c1.x, c1.y + 0.62, c1.z).addScaledVector(f1, -c1.len * 0.35);
-        look = base.clone().addScaledVector(fwd, tr.len * 2).add(new THREE.Vector3(0, 0.35, 0));
+        eye = new THREE.Vector3(c1.x, c1.y + 0.88, c1.z);
+        look = base.clone().addScaledVector(fwd, tr.len * 3).add(new THREE.Vector3(0, 0.3, 0));
       } else {
         eye = base.clone().addScaledVector(fwd, -(tr.len / 2 + 1.5)).add(new THREE.Vector3(0, 0.62, 0));
         look = base.clone().addScaledVector(fwd, 12).add(new THREE.Vector3(0, 0.3, 0));
@@ -281,6 +281,9 @@ export class RideController {
     if (!this.smoothPos.lengthSq()) { this.smoothPos.copy(eye); this.smoothLook.copy(look); }
     this.smoothPos.lerp(eye, ck);
     this.smoothLook.lerp(look, ck);
+    // Near plane per view: close in the cab (platforms ~2 m away), farther elsewhere for depth precision.
+    const near = this.view === 'cab' || under ? 0.12 : 0.5;
+    if (this.camera.near !== near) { this.camera.near = near; this.camera.updateProjectionMatrix(); }
     this.camera.position.copy(this.smoothPos);
     this.camera.lookAt(this.smoothLook);
 

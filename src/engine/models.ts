@@ -67,7 +67,11 @@ export function railCar(cab: boolean, stainless = true): VehicleModel {
   ];
   // Doors: darker vertical slots on both sides.
   for (const x of [-0.6, -0.2, 0.2, 0.6]) neutral.push(part(box(0.11, 0.27, W + 0.012, x * L * 0.9, Y + 0.02, 0), 0xc4cbcf));
-  const livery: THREE.BufferGeometry[] = [part(box(L + 0.01, 0.045, W + 0.016, 0, Y + 0.12, 0), 0xffffff)];
+  const livery: THREE.BufferGeometry[] = [
+    part(box(L + 0.01, 0.07, W + 0.016, 0, Y + 0.11, 0), 0xffffff), // body band (taller, readable at a distance)
+    part(box(L + 0.01, 0.025, W + 0.016, 0, Y + 0.3, 0), 0xffffff), // band above the windows
+    part(box(L * 0.92, 0.012, W * 0.82, 0, Y + H + 0.004, 0), 0xffffff), // roof stripe: line colour visible from above
+  ];
   if (cab) {
     neutral.push(part(box(0.02, 0.12, W * 0.8, L / 2 + 0.012, Y + 0.18, 0), GLASS)); // windscreen
     neutral.push(part(box(0.02, 0.03, 0.05, L / 2 + 0.014, Y + 0.08, W * 0.3), LIGHT));

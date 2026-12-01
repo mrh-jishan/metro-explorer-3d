@@ -46,7 +46,8 @@ export class TrackProfile {
     this.line = line;
     this.sampler = sampler;
     this.mapY = mapY;
-    this.depth = TUNNEL_Y - depthLevel * TUNNEL_STEP;
+    // Four main levels, plus a per-line sub-level so no two lines share a depth (no coplanar halls = no flicker).
+    this.depth = TUNNEL_Y - (depthLevel % 4) * TUNNEL_STEP - Math.floor(depthLevel / 4) * 0.37;
     const net = line.net;
     const L = sampler.length;
     this.bridges = merge((net.bridges ?? []).map(([a, b]) => [a * M, b * M] as Interval));
@@ -263,8 +264,8 @@ export class TrackProfile {
     const tmp = [0, 0, 0];
     this.sampler.at(dd, tmp);
     const si = Math.min(this.heights.length - 1, Math.round(dd / STEP));
-    const outer = new THREE.Shape([new THREE.Vector2(-1.6, -0.1), new THREE.Vector2(1.6, -0.1), new THREE.Vector2(1.6, 1.25), new THREE.Vector2(-1.6, 1.25)]);
-    outer.holes.push(new THREE.Path([new THREE.Vector2(-1.25, -0.1), new THREE.Vector2(-1.25, 1.05), new THREE.Vector2(1.25, 1.05), new THREE.Vector2(1.25, -0.1)].reverse()));
+    const outer = new THREE.Shape([new THREE.Vector2(-1.6, -0.3), new THREE.Vector2(1.6, -0.3), new THREE.Vector2(1.6, 1.25), new THREE.Vector2(-1.6, 1.25)]);
+    outer.holes.push(new THREE.Path([new THREE.Vector2(-1.25, -0.3), new THREE.Vector2(-1.25, 1.05), new THREE.Vector2(1.25, 1.05), new THREE.Vector2(1.25, -0.3)].reverse()));
     const m = new THREE.Mesh(new THREE.ShapeGeometry(outer), mat);
     const lat = this.lateral[si];
     m.position.set(tmp[0] + Math.sin(tmp[2]) * lat, this.heights[si], tmp[1] + Math.cos(tmp[2]) * lat);
@@ -279,7 +280,9 @@ export class TrackProfile {
     const L = this.sampler.length;
     const rail = new THREE.MeshLambertMaterial({ color: 0x5d6368 });
     const concrete = new THREE.MeshLambertMaterial({ color: 0x4f575c, side: THREE.DoubleSide });
-    const lightMat = new THREE.MeshBasicMaterial({ color: 0xe8dcbc });
+    // Surfaces painted onto other surfaces get depth priority (no z-fighting / flicker).
+    const decal = { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 };
+    const lightMat = new THREE.MeshBasicMaterial({ color: 0xe8dcbc, ...decal });
     const deckMat = new THREE.MeshLambertMaterial({ color: 0xc9cfd2 });
     const add = (geo: THREE.BufferGeometry, mat: THREE.Material, shadow = false) => {
       const m = new THREE.Mesh(geo, mat);
@@ -301,13 +304,13 @@ export class TrackProfile {
     } else {
       // Ballast with concrete sleepers (texture), then profiled rails with polished heads.
       add(this.sweep(0, L, [[-1.05, -0.06], [-0.95, 0], [0.95, 0], [1.05, -0.06]], false, 0, SLEEPER_TILE), sleeperMaterial());
-      const railTop = new THREE.MeshBasicMaterial({ color: 0xd9dde0 });
+      const railTop = new THREE.MeshBasicMaterial({ color: 0xd9dde0, ...decal });
       for (const t of [-TRACK_HALF, TRACK_HALF]) {
         for (const r of [-0.0535, 0.0535]) {
           const x = t + r;
           // Rail: web + head (4-point profile) with a polished running surface on top.
           add(this.sweep(0, L, [[x - 0.012, 0.006], [x + 0.012, 0.006], [x + 0.01, 0.035], [x - 0.01, 0.035]], true), rail);
-          add(this.sweep(0, L, [[x - 0.01, 0.0352], [x + 0.01, 0.0352]]), railTop);
+          add(this.sweep(0, L, [[x - 0.01, 0.037], [x + 0.01, 0.037]]), railTop);
         }
       }
       // Overhead power: catenary masts and wires on JR/private lines; rigid conductor rail in most subway tunnels.
@@ -322,7 +325,7 @@ export class TrackProfile {
     // Tunnels: concrete box seen from inside, with a lit strip along the ceiling.
     for (const [a, b] of this.tunnels) {
       const d0 = Math.max(0, a - 2), d1 = Math.min(L, b + 2);
-      add(this.sweep(d0, d1, [[-1.25, -0.1], [-1.25, 1.05], [1.25, 1.05], [1.25, -0.1]], true), concrete);
+      add(this.sweep(d0, d1, [[-1.25, -0.3], [-1.25, 1.05], [1.25, 1.05], [1.25, -0.3]], true), concrete);
       add(this.sweep(d0, d1, [[-0.018, 1.04], [0.018, 1.04]], false), lightMat);
       // Portals where the tunnel reaches the surface.
       for (const d of [a, b]) {
@@ -359,8 +362,8 @@ export class TrackProfile {
     // Stations: lit underground halls or surface platforms with canopies.
     const hall = new THREE.MeshLambertMaterial({ color: 0xe9e6dd, side: THREE.DoubleSide });
     const platformMat = new THREE.MeshLambertMaterial({ color: 0xd8d4c8 });
-    const edgeMat = new THREE.MeshBasicMaterial({ color: 0xf6c744 });
-    const band = new THREE.MeshBasicMaterial({ color: this.line.color });
+    const edgeMat = new THREE.MeshBasicMaterial({ color: 0xf6c744, ...decal });
+    const band = new THREE.MeshBasicMaterial({ color: this.line.color, ...decal });
     const canopy = new THREE.MeshLambertMaterial({ color: 0xeef1f2 });
     const glassMat = new THREE.MeshBasicMaterial({ color: 0xa9cfe0, transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide });
     const people: Person[] = [];
@@ -375,10 +378,10 @@ export class TrackProfile {
       const underground = this.undergroundAt(d);
       // Island platform between the tracks.
       add(this.sweep(a, b, [[-0.3, 0], [-0.3, 0.13], [0.3, 0.13], [0.3, 0]], true), platformMat);
-      add(this.sweep(a, b, [[-0.3, 0.131], [-0.26, 0.131]]), edgeMat);
-      add(this.sweep(a, b, [[0.26, 0.131], [0.3, 0.131]]), edgeMat);
+      add(this.sweep(a, b, [[-0.3, 0.136], [-0.26, 0.136]]), edgeMat);
+      add(this.sweep(a, b, [[0.26, 0.136], [0.3, 0.136]]), edgeMat);
       if (underground) {
-        add(this.sweep(a - 1, b + 1, [[-1.6, -0.1], [-1.6, 1.25], [1.6, 1.25], [1.6, -0.1]], true), hall);
+        add(this.sweep(a - 1, b + 1, [[-1.6, -0.3], [-1.6, 1.25], [1.6, 1.25], [1.6, -0.3]], true), hall);
         // End walls where the wide hall meets the narrower tunnel (no gaps to the outside).
         for (const de of [a - 1, b + 1]) g.add(this.endWall(de, hall));
         add(this.sweep(a - 1, b + 1, [[-1.59, 0.55], [-1.59, 0.62]]), band);
@@ -388,7 +391,7 @@ export class TrackProfile {
         add(this.sweep(a, b, [[-0.34, 0.6], [0.34, 0.6], [0.34, 0.63], [-0.34, 0.63]], true), canopy, false);
       }
       // Name signs (~2 m wide), repeated: on the walls underground, hanging from the canopy above ground.
-      const signMat = new THREE.MeshBasicMaterial({ map: this.sign(station.name, station.nameLocal, this.line.color) });
+      const signMat = new THREE.MeshBasicMaterial({ map: this.sign(station.name, station.nameLocal, this.line.color), ...decal });
       const signGeo = new THREE.PlaneGeometry(0.42, 0.105);
       for (let ds = a + 2; ds < b - 1; ds += 4) {
         const p = this.frame(ds);

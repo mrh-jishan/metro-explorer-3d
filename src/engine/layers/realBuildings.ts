@@ -54,7 +54,7 @@ export class RealBuildings {
   private open(i: number) {
     const set = this.sets[i];
     const tiles = new TilesRenderer(set.def.url);
-    tiles.errorTarget = 20; // coarser LOD earlier: far fewer triangles, still sharp up close
+    tiles.errorTarget = 12; // full detail
     tiles.registerPlugin(new GLTFExtensionsPlugin({ dracoLoader: dracoLoader() }));
     tiles.addEventListener('load-model', ({ scene }: { scene: THREE.Object3D }) => {
       scene.traverse((o) => {
@@ -66,6 +66,7 @@ export class RealBuildings {
         mesh.castShadow = false;
         mesh.receiveShadow = true;
       });
+      scene.visible = false; // shown once grounded
       this.pending.add(scene);
     });
     tiles.addEventListener('dispose-model', ({ scene }: { scene: THREE.Object3D }) => this.pending.delete(scene));
@@ -151,12 +152,31 @@ export class RealBuildings {
     }
     this.camera = camera;
     // Ground newly attached tiles once their world matrices are known.
+    // Ground new tiles within a per-frame time budget so streaming never stalls a frame.
+    const t0 = performance.now();
     for (const scene of this.pending) {
+      if (performance.now() - t0 > 3) break;
       if (!scene.parent) continue;
       scene.updateMatrixWorld(true);
       this.ground(scene);
+      scene.visible = true;
       this.pending.delete(scene);
     }
+  }
+
+  /**
+   * Are real buildings actually on screen around `focus`? Only then should the
+   * generated stand-ins be hidden. Outside PLATEAU coverage (or while tiles are
+   * still downloading) this is false, so the city never looks empty.
+   */
+  readyAt(focus: THREE.Vector3): boolean {
+    const p = new THREE.Vector2(focus.x, focus.z);
+    const here = this.sets.filter((s) => s.box.containsPoint(p));
+    if (!here.length) return false;
+    return here.some((s) => {
+      const t = s.tiles as (TilesRenderer & { visibleTiles?: Set<unknown>; loadProgress?: number }) | null;
+      return !!t && (t.visibleTiles?.size ?? 0) > 0 && (t.loadProgress ?? 1) > 0.5;
+    });
   }
 
   dispose() {

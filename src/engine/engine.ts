@@ -57,10 +57,8 @@ const SKY = 0xd6e6ec;
 export function createEngine(container: HTMLElement, labelLayer: HTMLElement, hooks: EngineHooks): Engine {
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-  // Adaptive resolution (see frame loop): start at up to 1.5×, adjust to hold 60 fps.
-  const maxDpr = Math.min(window.devicePixelRatio, 2);
-  let dpr = Math.min(maxDpr, 1.5);
-  renderer.setPixelRatio(dpr);
+  // Full device resolution, always (no dynamic quality drops).
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   container.appendChild(renderer.domElement);
@@ -210,7 +208,6 @@ export function createEngine(container: HTMLElement, labelLayer: HTMLElement, ho
   const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3(), tmp3 = new THREE.Vector3();
   let rideAcc = 0;
   let lastCamKey = 0;
-  let dprTimer = 0, slowTime = 0, fastTime = 0;
   const stats = { frames: 0, work: 0, since: performance.now() };
   let raf = 0;
   let frameNo = 0;
@@ -276,8 +273,10 @@ export function createEngine(container: HTMLElement, labelLayer: HTMLElement, ho
     // Real 3D buildings when close to the ground (ride mode or zoomed in).
     const wantReal = !!realBuildings && layerState.buildings && (riding || camera.zoom >= 7);
     realBuildings?.update(riding ? rider.camera : camera, renderer, focusPt, wantReal);
-    if (wantReal !== realOn) { realOn = wantReal; dests?.setRealBuildings(wantReal); }
-    if (buildings) buildings.visible = layerState.buildings && !wantReal;
+    // Swap the generated city out only once real buildings around the focus are loaded.
+    const showReal = wantReal && !!realBuildings?.readyAt(focusPt);
+    if (showReal !== realOn) { realOn = showReal; dests?.setRealBuildings(showReal); }
+    if (buildings) buildings.visible = layerState.buildings && !showReal;
     if (selRing.visible) (selRing.material as THREE.MeshBasicMaterial).opacity = 0.55 + Math.sin(t * 4) * 0.3;
 
     if (hoverQueued && frameNo % 3 === 0) {
@@ -287,14 +286,6 @@ export function createEngine(container: HTMLElement, labelLayer: HTMLElement, ho
       hoverQueued = null;
     }
     renderer.render(scene, riding ? rider.camera : camera);
-    // Adaptive resolution: drop when frames are slow, recover when there's headroom.
-    if (dt > 1 / 52) slowTime += dt; else if (dt < 1 / 58) fastTime += dt;
-    dprTimer += dt;
-    if (dprTimer > 1.5) {
-      if (slowTime > 0.5 && dpr > 0.6) { dpr = Math.max(0.6, dpr - 0.15); renderer.setPixelRatio(dpr); }
-      else if (fastTime > 1.4 && dpr < maxDpr) { dpr = Math.min(maxDpr, dpr + 0.1); renderer.setPixelRatio(dpr); }
-      dprTimer = slowTime = fastTime = 0;
-    }
     stats.frames++;
     stats.work += performance.now() - workStart;
     const sinceMs = performance.now() - stats.since;

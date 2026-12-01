@@ -91,7 +91,7 @@ export function buildTransit(net: Network): TransitLayer {
       return;
     }
     const y = LINE_Y + railIndex++ * 0.015;
-    const track = new TrackProfile(l, sampler, y, l.mode === 'metro' ? metroIndex++ % 4 : 0);
+    const track = new TrackProfile(l, sampler, y, l.mode === 'metro' ? metroIndex++ : 0);
     tracks[l.id] = track;
     const [casing, casingMat] = lineObject(pts, y - 0.005, 0xffffff);
     const [obj, mat] = lineObject(pts, y, l.color);
