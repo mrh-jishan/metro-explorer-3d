@@ -1,0 +1,138 @@
+{
+ "source": "PLATEAU (MLIT) 3D city models, LOD2 buildings",
+ "generated": "2026-12-02",
+ "tilesets": [
+  {
+   "code": "26101",
+   "name": "北区",
+   "year": 2025,
+   "url": "https://assets.cms.plateau.reearth.io/assets/e2/863a08-1305-48d4-b6cf-1ffa0559589a/26100_kyoto-shi_city_2025_citygml_1_op_bldg_3dtiles_26101_kita-ku_lod2_no_texture/tileset.json",
+   "bbox": [
+    35.02226,
+    135.71119,
+    35.08644,
+    135.77206
+   ]
+  },
+  {
+   "code": "26102",
+   "name": "上京区",
+   "year": 2025,
+   "url": "https://assets.cms.plateau.reearth.io/assets/4e/75ed90-a912-447a-8013-0868b9e91b22/26100_kyoto-shi_city_2025_citygml_1_op_bldg_3dtiles_26102_kamigyo-ku_lod2_no_texture/tileset.json",
+   "bbox": [
+    35.01492,
+    135.73291,
+    35.03919,
+    135.77093
+   ]
+  },
+  {
+   "code": "26103",
+   "name": "左京区",
+   "year": 2025,
+   "url": "https://assets.cms.plateau.reearth.io/assets/39/1d59ba-57ab-46b9-8433-d8a0ee0016d9/26100_kyoto-shi_city_2025_citygml_1_op_bldg_3dtiles_26103_sakyo-ku_lod2_no_texture/tileset.json",
+   "bbox": [
+    35.00682,
+    135.75435,
+    35.09396,
+    135.82416
+   ]
+  },
+  {
+   "code": "26104",
+   "name": "中京区",
+   "year": 2025,
+   "url": "https://assets.cms.plateau.reearth.io/assets/1a/bba122-47e9-45f6-bf4e-f8ce0dce172f/26100_kyoto-shi_city_2025_citygml_1_op_bldg_3dtiles_26104_nakagyo-ku_lod2_no_texture/tileset.json",
+   "bbox": [
+    34.99633,
+    135.72387,
+    35.02264,
+    135.77141
+   ]
+  },
+  {
+   "code": "26105",
+   "name": "東山区",
+   "year": 2025,
+   "url": "https://assets.cms.plateau.reearth.io/assets/f6/af38ee-5eae-4032-a861-fb460adecd16/26100_kyoto-shi_city_2025_citygml_1_op_bldg_3dtiles_26105_higashiyama-ku_lod2_no_texture/tileset.json",
+   "bbox": [
+    34.96989,
+    135.76561,
+    35.01087,
+    135.79086
+   ]
+  },
+  {
+   "code": "26106",
+   "name": "下京区",
+   "year": 2025,
+   "url": "https://assets.cms.plateau.reearth.io/assets/1a/742b55-cd5f-460e-991c-f3b03242f2db/26100_kyoto-shi_city_2025_citygml_1_op_bldg_3dtiles_26106_shimogyo-ku_lod2_no_texture/tileset.json",
+   "bbox": [
+    34.98157,
+    135.7272,
+    35.00451,
+    135.77113
+   ]
+  },
+  {
+   "code": "26107",
+   "name": "南区",
+   "year": 2025,
+   "url": "https://assets.cms.plateau.reearth.io/assets/be/101c86-15df-431f-b0eb-6739397abd5e/26100_kyoto-shi_city_2025_citygml_1_op_bldg_3dtiles_26107_minami-ku_lod2_no_texture/tileset.json",
+   "bbox": [
+    34.94242,
+    135.70504,
+    34.98584,
+    135.7673
+   ]
+  },
+  {
+   "code": "26108",
+   "name": "右京区",
+   "year": 2025,
+   "url": "https://assets.cms.plateau.reearth.io/assets/6f/c4fa62-ac7a-4a21-9248-2326520a22d7/26100_kyoto-shi_city_2025_citygml_1_op_bldg_3dtiles_26108_ukyo-ku_lod2_no_texture/tileset.json",
+   "bbox": [
+    34.98167,
+    135.66227,
+    35.04902,
+    135.73301
+   ]
+  },
+  {
+   "code": "26109",
+   "name": "伏見区",
+   "year": 2025,
+   "url": "https://assets.cms.plateau.reearth.io/assets/2b/2aca71-8487-41f0-ba72-1209a2cac988/26100_kyoto-shi_city_2025_citygml_1_op_bldg_3dtiles_26109_fushimi-ku_lod2_no_texture/tileset.json",
+   "bbox": [
+    34.88253,
+    135.70378,
+    34.97687,
+    135.82467
+   ]
+  },
+  {
+   "code": "26110",
+   "name": "山科区",
+   "year": 2025,
+   "url": "https://assets.cms.plateau.reearth.io/assets/ac/8c8272-b229-42b9-8091-fcace8039948/26100_kyoto-shi_city_2025_citygml_1_op_bldg_3dtiles_26110_yamashina-ku_lod1/tileset.json",
+   "bbox": [
+    34.95132,
+    135.7879,
+    35.00764,
+    135.84025
+   ]
+  },
+  {
+   "code": "26111",
+   "name": "西京区",
+   "year": 2025,
+   "url": "https://assets.cms.plateau.reearth.io/assets/e4/bab58f-04c7-4673-a6c0-e36f58f5237f/26100_kyoto-shi_city_2025_citygml_1_op_bldg_3dtiles_26111_nishikyo-ku_lod1/tileset.json",
+   "bbox": [
+    34.94518,
+    135.65298,
+    35.01208,
+    135.71973
+   ]
+  }
+ ]
+}

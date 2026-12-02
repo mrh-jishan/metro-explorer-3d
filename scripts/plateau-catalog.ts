@@ -9,7 +9,7 @@
 import { writeFileSync } from 'node:fs';
 
 const city = process.argv[2] ?? 'tokyo';
-const PREFIX: Record<string, string> = { tokyo: '131', osaka: '271' }; // Tokyo 23 wards 131xx, Osaka City wards 271xx
+const PREFIX: Record<string, string> = { tokyo: '131', osaka: '271', kyoto: '261' }; // Tokyo 23 wards 131xx, Osaka City wards 271xx
 
 const res = await fetch('https://api.plateauview.mlit.go.jp/datacatalog/plateau-datasets');
 const { datasets } = (await res.json()) as { datasets: Record<string, unknown>[] };
