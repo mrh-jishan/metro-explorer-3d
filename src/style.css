@@ -1022,3 +1022,20 @@ html, body { touch-action: pan-x pan-y; }
   .g-loc b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .g-objective { top: calc(58px + env(safe-area-inset-top)); }
 }
+/* Game: mission menu, conversations */
+.g-menu { overflow-y: auto; background: linear-gradient(180deg, #eef3f1, #dde8e3); }
+.g-menu-inner { max-width: 980px; margin: 0 auto; padding: calc(24px + env(safe-area-inset-top)) 16px 40px; display: grid; gap: 14px; }
+.g-menu-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
+.g-menu h1 { margin: 4px 0 0; font-size: 34px; letter-spacing: -.03em; }
+.g-menu h2 { margin: 10px 0 0; font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--ink-2); }
+.g-mgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
+.g-mcard { display: flex; gap: 14px; align-items: flex-start; padding: 16px; background: #fff; border-radius: 18px; box-shadow: var(--shadow); text-decoration: none; color: var(--ink); transition: transform .15s; }
+.g-mcard:hover { transform: translateY(-2px); }
+.g-micon { font-size: 30px; width: 52px; height: 52px; display: grid; place-items: center; background: var(--paper-2); border-radius: 14px; flex: none; }
+.g-mtext { display: grid; gap: 3px; }
+.g-mtext b { font-size: 16px; }
+.g-mtext small { color: var(--ink-2); font-size: 13px; line-height: 1.4; }
+.g-mtext em { font-style: normal; font-size: 12px; font-weight: 700; color: var(--ink-3); }
+.g-conv { display: grid; gap: 10px; }
+.g-line.staff { background: #e8f5ee; justify-self: start; }
+button.g-phrase { border: 0; text-align: left; font-family: inherit; cursor: pointer; }

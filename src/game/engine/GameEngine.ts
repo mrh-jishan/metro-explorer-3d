@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type RAPIER_NS from '@dimforge/rapier3d-compat';
-import type { BoxDef, InteractableDef, LocationDef, SignDef, ZoneDef } from '../types';
+import type { BoxDef, Emote, InteractableDef, LocationDef, SignDef, ZoneDef } from '../types';
 import { Input } from './input';
 import { makePerson, type Person } from './character';
 
@@ -19,6 +19,8 @@ export interface GameHooks {
   onLoaded?(loc: LocationDef): void;
   /** Which interactables are available right now (flags). */
   isAvailable(it: InteractableDef): boolean;
+  /** The player's foot touched the ground (for footstep sounds). */
+  onStep?(outdoor: boolean): void;
 }
 
 type Rapier = typeof RAPIER_NS;
@@ -47,6 +49,7 @@ export class GameEngine {
   private loc: LocationDef | null = null;
   private boxColliders: (RAPIER_NS.Collider | null)[] = [];
   private walkers: { p: Person; path: [number, number][]; i: number; t: number; speed: number }[] = [];
+  private idlers: { p: Person; emote?: Emote; next: number }[] = [];
   private marker = new THREE.Group();
   private markerTarget: THREE.Vector3 | null = null;
   private heading = 0;
@@ -120,11 +123,13 @@ export class GameEngine {
     this.walls = [];
     this.boxColliders = [];
     this.walkers = [];
+    this.idlers = [];
     this.inside.clear();
     this.near = null;
     this.hooks.onPrompt(null);
-    this.scene.background = new THREE.Color(loc.outdoor ? 0xcfe3ec : 0xe8ebec);
-    this.scene.fog = new THREE.Fog(loc.outdoor ? 0xcfe3ec : 0xe8ebec, 30, 90);
+    const sky = loc.outdoor ? loc.sky ?? 0xcfe3ec : 0xe8ebec;
+    this.scene.background = new THREE.Color(sky);
+    this.scene.fog = new THREE.Fog(sky, 30, 110);
 
     const [W, D] = loc.size;
     const H = loc.ceiling ?? 6;
@@ -171,8 +176,8 @@ export class GameEngine {
       const p = makePerson({ shirt: s.shirt, staff: s.staff, seed: Math.floor(Math.abs(s.at[0] * 7 + s.at[1] * 13)) });
       p.root.position.set(s.at[0], 0, s.at[1]);
       p.root.rotation.y = s.heading;
-      p.animate(0, 0.016);
       this.level.add(p.root);
+      this.idlers.push({ p, emote: s.emote ?? (s.staff ? 'bow' : undefined), next: 2 + Math.random() * 6 });
     }
     (loc.walkers ?? []).forEach((w, k) => {
       const p = makePerson({ shirt: w.shirt, seed: k * 17 + 5, backpack: k % 3 === 0 });
@@ -261,6 +266,9 @@ export class GameEngine {
     this.heading = heading;
   }
 
+  /** Play a gesture on the player (bow, wave, clap, pray, nod). */
+  emote(e: Emote) { this.player.emote(e); }
+
   setPaused(p: boolean) { this.paused = p; this.input.enabled = !p; if (!p) this.last = performance.now(); }
   setInputEnabled(on: boolean) { this.input.enabled = on; }
   /** Player position on the floor (for minimap / UI). */
@@ -307,7 +315,12 @@ export class GameEngine {
     const actual = Math.hypot(mv.x, mv.z) / Math.max(dt, 1e-3);
     this.player.root.position.set(np.x, np.y - HALF - RADIUS, np.z);
     this.player.root.rotation.y = this.heading;
-    this.player.animate(Math.min(actual, this.speed + 0.1), dt);
+    if (this.player.animate(Math.min(actual, this.speed + 0.1), dt)) this.hooks.onStep?.(!!this.loc!.outdoor);
+    // Standing people idle, and staff bow now and then.
+    for (const s of this.idlers) {
+      s.p.animate(0, dt);
+      if (s.emote && (s.next -= dt) <= 0) { s.p.emote(s.emote); s.next = 8 + Math.random() * 8; }
+    }
 
     // Walkers
     for (const w of this.walkers) {

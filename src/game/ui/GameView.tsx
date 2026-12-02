@@ -1,59 +1,77 @@
 import { useSignalEffect } from '@preact/signals';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { GameEngine } from '../engine/GameEngine';
-import type { InteractableDef, LocationDef, ZoneDef } from '../types';
-import { TOKYO_LOCATIONS } from '../locations/tokyo';
-import { FARE_HANEDA_SHINJUKU, PHRASES, TOKYO_ARRIVAL } from '../missions/tokyoArrival';
-import { flags, gameRiding, has, manners, newGame, panel, pay, phoneOpen, prompt, quiz, save, say, setFlag, toast, update } from '../state';
-import { AtmPanel, CounterPanel, InfoPanel, QuizPanel, ShelfPanel, TicketPanel } from './Panels';
-import { network } from '../../state/city';
+import { GameAudio } from '../engine/audio';
+import type { GameMission, InteractableDef, LocationDef, ZoneDef } from '../types';
+import { GAME_MISSIONS, findMission, missionsFor } from '../missions';
+import { check, flags, fx, gameRiding, money, muted, newGame, panel, phoneOpen, prompt, quiz, resumeGame, run, save, savedRun, say, setFlag, toast, update } from '../state';
+import { QuizPanel, ScriptPanel, ShelfPanel } from './Panels';
+import { availableCities, network } from '../../state/city';
 import { planOptions } from '../../sim/planner';
 import { rideRequest, startJourney, stopRide } from '../../state/ride';
-import { goSimulated, simSpeed } from '../../state/sim';
-import { period } from '../../state/sim';
-import { go } from '../../state/ui';
-import { completeMission } from '../../state/progress';
+import { goSimulated, period, simSpeed } from '../../state/sim';
+import { baseRoute, go } from '../../state/ui';
+import { completeMission, progress } from '../../state/progress';
 
-const MISSION = TOKYO_ARRIVAL;
-const LOCATIONS: Record<string, LocationDef> = TOKYO_LOCATIONS;
-const yen = (n: number) => `¥${n.toLocaleString('en-US')}`;
-
-/** The travel game: 3D location, HUD, joystick, phone and interaction screens. */
+/** The travel game: mission menu, or the 3D mission with its HUD and screens. */
 export function GameView() {
+  const r = baseRoute.value;
+  const mission = findMission(r.args[0]);
+  if (!mission || mission.city !== r.city) return <MissionMenu city={r.city ?? 'tokyo'} />;
+  return <Mission key={mission.id} mission={mission} />;
+}
+
+const stars = (manners: number) => (manners >= 8 ? 3 : manners >= 5 ? 2 : 1);
+
+function Mission({ mission: M }: { mission: GameMission }) {
   const host = useRef<HTMLDivElement>(null);
   const eng = useRef<GameEngine | null>(null);
+  const audio = useRef<GameAudio | null>(null);
   const [started, setStarted] = useState(false);
   const [loc, setLoc] = useState<LocationDef | null>(null);
   const [done, setDone] = useState(false);
-
-  const objective = MISSION.objectives.find((o) => !flags.value.has(o.flag)) ?? null;
+  const objective = M.objectives.find((o) => !flags.value.has(o.flag)) ?? null;
   // The engine is created once; its hooks call the latest handlers through this ref.
   const handlers = useRef({ use: (_: InteractableDef) => {}, zone: (_z: ZoneDef, _s: number) => {} });
 
-  // ---------------------------------------------------------------- engine
+  // ---------------------------------------------------------------- engine and sound
   useEffect(() => {
+    const a = new GameAudio();
+    audio.current = a;
+    a.setMuted(muted.peek());
     const e = new GameEngine(host.current!, {
       onPrompt: (it) => (prompt.value = it ? { id: it.id, label: it.label } : null),
       onUse: (it) => handlers.current.use(it),
       onZone: (z, side) => handlers.current.zone(z, side),
-      onLoaded: (l) => setLoc(l),
-      isAvailable: (it) => !it.requires || has(it.requires),
+      onLoaded: (l) => { setLoc(l); a.ambient(l.ambient); a.announce(l.announce); },
+      isAvailable: (it) => !it.requires || !!it.blockedSay || check(it.requires),
+      onStep: (outdoor) => a.step(outdoor),
     });
     eng.current = e;
+    fx.emote = (x) => e.emote(x);
+    fx.sfx = (x) => a.sfx(x);
+    fx.speak = (t, l) => a.speak(t, l || M.lang);
     // ?debug in the URL exposes the engine for automated tests.
     if (new URLSearchParams(location.search).has('debug')) (window as unknown as { __game: GameEngine }).__game = e;
-    return () => { e.dispose(); eng.current = null; };
+    return () => {
+      e.dispose(); a.dispose(); eng.current = null; audio.current = null;
+      fx.emote = () => {}; fx.sfx = () => {}; fx.speak = () => {};
+      panel.value = null; quiz.value = null; prompt.value = null; phoneOpen.value = false;
+    };
   }, []);
+  useSignalEffect(() => { audio.current?.setMuted(muted.value); });
 
   const enter = (location: string, spawn: string) => {
-    const def = LOCATIONS[location];
+    const def = M.locations[location];
     if (!def || !eng.current) return;
     update((s) => ({ ...s, location, spawn }));
+    fx.sfx('door');
     void eng.current.load(def, spawn);
   };
 
   const start = (fresh: boolean) => {
-    if (fresh || !save.value || save.value.mission !== MISSION.id) newGame(MISSION);
+    audio.current?.unlock();
+    if (fresh) newGame(M); else resumeGame(M);
     const s = save.value!;
     setStarted(true);
     setDone(false);
@@ -65,12 +83,11 @@ export function GameView() {
     flags.value;
     const e = eng.current;
     if (!e || !loc) return;
-    const o = MISSION.objectives.find((x) => !flags.value.has(x.flag));
+    const o = M.objectives.find((x) => !flags.value.has(x.flag));
     if (!o) { e.setMarker(null); return; }
     if (o.location === loc.id) e.setMarker(o.target ?? null);
     else {
-      const door = loc.interactables.find((i) => i.kind === 'door' && i.to?.location === o.location)
-        ?? loc.interactables.find((i) => i.kind === 'door');
+      const door = loc.interactables.find((i) => i.kind === 'door' && i.to?.location === o.location) ?? loc.interactables.find((i) => i.kind === 'door');
       e.setMarker(door?.id ?? null);
     }
   });
@@ -78,26 +95,23 @@ export function GameView() {
   // Etiquette questions fire once, when their trigger flag is first set.
   useSignalEffect(() => {
     const f = flags.value;
-    if (quiz.value) return;
-    const q = MISSION.etiquette.find((c) => f.has(c.when) && !f.has(`q:${c.id}`));
+    const open = quiz.value;
+    if (open || !started) return;
+    const q = M.etiquette.find((c) => f.has(c.when) && !f.has(`q:${c.id}`));
     if (q) quiz.value = q.id;
   });
 
-  // Mission complete
+  // Mission complete (read the signals first so the effect stays subscribed).
   useSignalEffect(() => {
-    // Read the signals first so the effect stays subscribed even before the game starts.
-    const all = MISSION.objectives.every((o) => flags.value.has(o.flag));
+    const all = M.objectives.every((o) => flags.value.has(o.flag));
     const asking = !!quiz.value;
-    if (!started) return;
-    if (all && !asking && !done) {
-      setDone(true);
-      const s = save.value!;
-      const stars = s.manners >= 8 ? 3 : s.manners >= 5 ? 2 : 1;
-      completeMission(`${MISSION.city}/${MISSION.id}`, MISSION.xp, stars);
-    }
+    if (!started || !all || asking || done) return;
+    setDone(true);
+    completeMission(`${M.city}/${M.id}`, M.xp, stars(save.value!.manners));
+    fx.sfx('chime');
   });
 
-  // Pause the 3D world while a screen is open or while riding.
+  // Pause the 3D world while riding; no walking while a screen is open.
   useSignalEffect(() => {
     eng.current?.setPaused(gameRiding.value);
     eng.current?.setInputEnabled(!panel.value && !quiz.value && !phoneOpen.value);
@@ -105,93 +119,100 @@ export function GameView() {
 
   // The ride ends (arrived, or the player left it): continue at the destination.
   useSignalEffect(() => {
-    if (gameRiding.value && !rideRequest.value) {
+    if (gameRiding.value && !rideRequest.value && M.ride) {
       gameRiding.value = false;
-      setFlag(MISSION.ride!.flag);
-      say('Arrived at Shinjuku. Follow the signs to the exit gates.', 'good');
-      enter(MISSION.ride!.arrive.location, MISSION.ride!.arrive.spawn);
+      setFlag(M.ride.flag);
+      say('You\'ve arrived. Follow the signs to the exit.', 'good');
+      enter(M.ride.arrive.location, M.ride.arrive.spawn);
     }
   });
 
   // ---------------------------------------------------------------- interactions
   function use(it: InteractableDef) {
-    const s = save.value;
-    if (!s) return;
+    if (!save.value) return;
+    if (it.requires && it.blockedSay && !check(it.requires)) { say(it.blockedSay, 'info'); fx.sfx('fail'); return; }
+    if (it.sets) setFlag(it.sets);
+    if (it.emote) fx.emote(it.emote);
     switch (it.kind) {
-      case 'atm': panel.value = { kind: 'atm', id: it.id }; break;
-      case 'ticket': panel.value = { kind: 'ticket', id: it.id }; break;
-      case 'shelf': panel.value = { kind: 'shelf', id: it.id }; break;
-      case 'npc': panel.value = { kind: 'info', id: it.id }; break;
-      case 'info': say('Exchange counters work, but ATMs usually give a better rate.', 'info'); break;
-      case 'counter':
-        if (!s.bag.length) say('Pick something from the shelves first.', 'info');
-        else panel.value = { kind: 'counter', id: it.id };
-        break;
-      case 'door':
-        if (it.to) {
-          if (it.to.location === 'konbini') setFlag('in-konbini');
-          enter(it.to.location, it.to.spawn);
-        }
-        break;
+      case 'door': if (it.to) enter(it.to.location, it.to.spawn); break;
       case 'gate': gate(it); break;
       case 'train': board(); break;
+      case 'shelf': panel.value = { kind: 'shelf', id: it.shop ?? '' }; break;
+      default: if (it.script && M.scripts[it.script]) panel.value = { kind: 'script', id: it.script };
     }
   }
 
   function gate(it: InteractableDef) {
+    const g = it.gate;
+    if (!g) return;
     const s = save.value!;
-    const atShinjuku = eng.current?.location()?.id === 'shinjuku';
-    if (!s.wallet.ic.owned) { say('Beep! The gate stays shut: you need a ticket or an IC card. Ticket machines are by the wall.', 'bad'); return; }
-    if (atShinjuku) {
-      if (s.wallet.ic.balance < FARE_HANEDA_SHINJUKU) { say('Beep! Not enough on your card. Use the fare adjustment machine (精算機) and charge it.', 'bad'); return; }
-      pay(FARE_HANEDA_SHINJUKU, 'ic');
-      setFlag('gate-out');
-      say(`Piko! Fare ${yen(FARE_HANEDA_SHINJUKU)} · balance ${yen(save.value!.wallet.ic.balance)}`, 'good');
+    const fail = (t: string) => { fx.sfx('fail'); say(`Beep! ${t}`, 'bad'); };
+    let msg = '';
+    if (g.pay === 'ic') {
+      if (!s.wallet.ic.owned) return fail('The gate stays shut: you need a ticket or a transit card.');
+      const need = g.fare ?? g.min ?? 0;
+      if (s.wallet.ic.balance < need) return fail(g.dir === 'out' ? 'Not enough on your card. Use the fare adjustment machine to top up.' : 'Your balance is too low. Charge your card at a machine.');
+      if (g.fare) run([{ pay: { amount: g.fare, from: 'ic' } }]);
+      msg = g.fare ? `Fare ${money(g.fare)} · balance ${money(save.value!.wallet.ic.balance)}` : `Balance ${money(s.wallet.ic.balance)}. The fare is taken when you tap out.`;
     } else {
-      if (s.wallet.ic.balance < 200) { say('Beep! Your balance is too low to enter. Charge your card at a ticket machine.', 'bad'); return; }
-      setFlag('gate-in');
-      say(`Piko! Balance ${yen(s.wallet.ic.balance)}. The fare is taken when you tap out.`, 'good');
+      // Contactless bank card (or phone): pay as you go, with an optional daily cap.
+      const fare = g.fare ?? 0;
+      const capLeft = M.fareCap !== undefined ? Math.max(0, M.fareCap - s.wallet.capSpent) : fare;
+      const charge = Math.min(fare, capLeft);
+      if (s.wallet.card < charge) return fail('Card declined.');
+      if (charge) run([{ pay: { amount: charge, from: 'card' } }]);
+      update((x) => ({ ...x, wallet: { ...x.wallet, capSpent: x.wallet.capSpent + charge } }));
+      msg = !fare ? 'Tapped in. Remember to tap out at the end of your journey.'
+        : charge < fare ? `Charged ${money(charge)}: you've reached today's cap, so the rest of today's rides are free.`
+        : `Charged ${money(charge)}${M.fareCap !== undefined ? ` · today so far ${money(save.value!.wallet.capSpent)} of the ${money(M.fareCap)} daily cap` : ''}`;
     }
+    fx.sfx('ok');
+    setFlag(g.flag);
+    say(`${g.pay === 'ic' ? 'Piko!' : 'Beep, GO.'} ${msg}`, 'good');
     eng.current?.openGate(it);
   }
 
   function board() {
+    const R = M.ride;
+    if (!R) return;
     const net = network.peek();
-    const r = MISSION.ride!;
-    const opts = net ? planOptions(net, r.from, r.to, period.peek(), false) : [];
+    const opts = net ? planOptions(net, R.from, R.to, period.peek(), false) : [];
     setFlag('ride-start');
     if (!opts.length) {
-      // No journey available (e.g. at night): skip straight to the destination.
-      setFlag(r.flag);
-      enter(r.arrive.location, r.arrive.spawn);
+      // No journey right now (e.g. at night): continue at the destination.
+      setFlag(R.flag);
+      enter(R.arrive.location, R.arrive.spawn);
       return;
     }
     goSimulated();
     gameRiding.value = true;
-    // Ride from the platform we are on: prefer the journey that starts on the Keikyu Line.
-    const fromHere = opts.find((o) => o.journey.legs[0]?.line.operator === MISSION.ride!.operator) ?? opts[0];
-    startJourney(fromHere.journey);
-    simSpeed.value = 30; // time-lapse: the 40-minute ride takes about a minute and a half
+    const pick = opts.find((o) => (!R.operator || o.journey.legs[0]?.line.operator === R.operator) && (!R.line || o.journey.legs[0]?.line.id === R.line)) ?? opts[0];
+    startJourney(pick.journey);
+    simSpeed.value = 30; // time-lapse
   }
 
   function zone(z: ZoneDef, side: number) {
     setFlag(`zone:${z.id}`);
-    const f = flags.peek();
-    if (z.id === 'walkway' && !f.has('walk-side')) {
-      setFlag('walk-side');
-      if (side < 0) { manners(1); say('You kept to the left side of the walkway. Nice.', 'good'); }
-      else say('Tip: stand on the left of walkways and escalators in Tokyo.', 'info');
+    const t = M.zones?.[z.id];
+    if (!t || !check(t.when)) return;
+    const once = `tip:${z.id}`;
+    if (flags.peek().has(once)) return;
+    setFlag(once);
+    if (t.side) {
+      if (side === t.side.want) { run([{ manners: 1 }]); say(t.side.good, 'good'); } else say(t.side.bad, 'info');
     }
-    if (z.id === 'platform2' && !f.has('zone:platform1')) say('This is Platform 2, towards the other terminals. Platform 1 (for Shinagawa) is on the other side of the wall.', 'bad');
-    if ((z.id === 'exit-west' || z.id === 'exit-south') && !f.has('zone:exit-east')) say(`This is the ${z.id === 'exit-west' ? 'West' : 'South'} Exit. Look for 東口 (East Exit).`, 'bad');
-    if (z.id === 'exit-east') say('東口 · East Exit. Head up to the street.', 'good');
+    if (t.manners) run([{ manners: t.manners }]);
+    if (t.say) say(t.say, t.tone ?? 'info');
+    if (t.speak) fx.speak(t.speak.text, t.speak.lang);
   }
 
   handlers.current = { use, zone };
   const close = () => (panel.value = null);
   const s = save.value;
-  const curQuiz = quiz.value ? MISSION.etiquette.find((c) => c.id === quiz.value) : null;
+  const curQuiz = quiz.value ? M.etiquette.find((c) => c.id === quiz.value) : null;
   const riding = gameRiding.value;
+  const script = panel.value?.kind === 'script' ? M.scripts[panel.value.id] : null;
+  const shelf = panel.value?.kind === 'shelf' ? M.catalogs?.[panel.value.id] : null;
 
   return (
     <div class={`game${riding ? ' riding' : ''}`}>
@@ -200,54 +221,77 @@ export function GameView() {
       {!riding && started && s && (
         <>
           <div class="g-top">
-            <button class="g-btn" onClick={() => { if (confirm('Leave the game? Your progress is saved.')) go('explore'); }}>✕ Quit</button>
+            <button class="g-btn" onClick={() => { if (confirm('Leave the mission? Your progress is saved.')) go('play'); }}>✕ Quit</button>
             <div class="g-loc"><b>{loc?.name}</b>{loc?.nameLocal && <span class="jp">{loc.nameLocal}</span>}</div>
+            <button class="g-btn" aria-label={muted.value ? 'Turn sound on' : 'Turn sound off'} onClick={() => { muted.value = !muted.value; audio.current?.unlock(); }}>{muted.value ? '🔇' : '🔊'}</button>
             <button class="g-btn" onClick={() => (phoneOpen.value = true)}>📱 Phone</button>
           </div>
           {objective && (
             <div class="g-objective">
-              <small>Objective {MISSION.objectives.indexOf(objective) + 1}/{MISSION.objectives.length}</small>
+              <small>Objective {M.objectives.indexOf(objective) + 1}/{M.objectives.length}</small>
               <b>{objective.text}</b>
               {objective.hint && <span>{objective.hint}</span>}
             </div>
           )}
           <div class="g-wallet">
-            <span title="Cash">💴 {yen(s.wallet.cash)}</span>
-            {s.wallet.ic.owned && <span title="IC card balance">💳 {yen(s.wallet.ic.balance)}</span>}
+            <span title="Cash">💵 {money(s.wallet.cash)}</span>
+            {s.wallet.ic.owned && <span title={`${s.wallet.ic.name} balance`}>💳 {money(s.wallet.ic.balance)}</span>}
             <span title="Manners">🙇 {s.manners}</span>
           </div>
           <Minimap eng={eng} loc={loc} />
           <Joystick eng={eng} />
-          {prompt.value && !panel.value && (
-            <button class="g-use" onClick={() => eng.current?.input.pressUse()}><kbd>E</kbd> {prompt.value.label}</button>
-          )}
+          {prompt.value && !panel.value && <button class="g-use" onClick={() => eng.current?.input.pressUse()}><kbd>E</kbd> {prompt.value.label}</button>}
         </>
       )}
 
-      {riding && (
+      {riding && M.ride && (
         <div class="g-ride-note">
-          <b>Riding to Shinjuku</b><span>Keikyu to Shinagawa, then the Yamanote Line (time-lapse)</span>
-          <button class="g-btn" onClick={() => stopRide()}>Skip to Shinjuku</button>
+          <b>{M.ride.label}</b>{M.ride.via && <span>{M.ride.via}</span>}
+          <button class="g-btn" onClick={() => stopRide()}>Skip ahead</button>
         </div>
       )}
 
       {toast.value && <Toast key={toast.value.at} />}
-
-      {panel.value?.kind === 'atm' && <AtmPanel onClose={close} />}
-      {panel.value?.kind === 'ticket' && <TicketPanel onClose={close} />}
-      {panel.value?.kind === 'shelf' && <ShelfPanel shelf={panel.value.id} onClose={close} />}
-      {panel.value?.kind === 'counter' && <CounterPanel onClose={close} />}
-      {panel.value?.kind === 'info' && <InfoPanel onClose={close} />}
-      {curQuiz && <QuizPanel check={curQuiz} onDone={() => { setFlag(`q:${curQuiz.id}`); quiz.value = null; }} />}
-      {phoneOpen.value && s && <Phone onClose={() => (phoneOpen.value = false)} />}
-
-      {!started && <Intro onStart={start} />}
-      {done && s && <Summary onAgain={() => start(true)} />}
+      {script && <ScriptPanel key={script.id} script={script} lang={M.lang} onClose={close} />}
+      {shelf && <ShelfPanel items={shelf} onClose={close} />}
+      {curQuiz && <QuizPanel key={curQuiz.id} check={curQuiz} onDone={() => { setFlag(`q:${curQuiz.id}`); quiz.value = null; }} />}
+      {phoneOpen.value && s && <Phone mission={M} onClose={() => (phoneOpen.value = false)} />}
+      {!started && <Intro mission={M} onStart={start} />}
+      {done && s && <Summary mission={M} onAgain={() => start(true)} />}
     </div>
   );
 }
 
-// ---------------------------------------------------------------- pieces
+// ---------------------------------------------------------------- menus and pieces
+
+function MissionMenu({ city }: { city: string }) {
+  const here = missionsFor(city);
+  const others = GAME_MISSIONS.filter((m) => m.city !== city);
+  const cityName = (id: string) => availableCities.find((c) => c.id === id)?.name ?? id;
+  const card = (m: GameMission) => {
+    const res = progress.value.done[`${m.city}/${m.id}`];
+    const resume = !res && (savedRun(m.id)?.flags.length ?? 0) > 0;
+    return (
+      <a key={m.id} class="g-mcard" href={`#/${m.city}/play/${m.id}`}>
+        <span class="g-micon">{m.icon}</span>
+        <span class="g-mtext"><b>{m.title}</b><small>{m.blurb}</small><em>{cityName(m.city)} · {m.minutes} min · {m.xp} XP{res ? ` · ${'★'.repeat(res.stars)}` : resume ? ' · in progress' : ''}</em></span>
+      </a>
+    );
+  };
+  return (
+    <div class="game g-menu">
+      <div class="g-menu-inner">
+        <div class="g-menu-head">
+          <div><div class="g-eyebrow">Travel game</div><h1>Missions</h1></div>
+          <button class="btn ghost" onClick={() => go('explore')}>Back to the map</button>
+        </div>
+        <p class="muted">Real situations for first-time visitors: cash, tickets, gates, platforms, manners and a little of the local language.</p>
+        {here.length > 0 && <><h2>In {cityName(city)}</h2><div class="g-mgrid">{here.map(card)}</div></>}
+        {others.length > 0 && <><h2>Other cities</h2><div class="g-mgrid">{others.map(card)}</div></>}
+      </div>
+    </div>
+  );
+}
 
 function Toast() {
   const t = toast.value!;
@@ -255,24 +299,51 @@ function Toast() {
   return <div class={`g-toast ${t.tone}`} role="status">{t.text}</div>;
 }
 
-function Intro({ onStart }: { onStart: (fresh: boolean) => void }) {
-  const resume = save.value?.mission === MISSION.id && save.value.flags.length > 0;
+function Intro({ mission: M, onStart }: { mission: GameMission; onStart: (fresh: boolean) => void }) {
+  const resume = (savedRun(M.id)?.flags.length ?? 0) > 0;
   return (
     <div class="g-modal intro">
       <div class="g-card g-light">
         <div class="g-body">
-          <div class="g-eyebrow">Travel game · Tokyo</div>
-          <h1>{MISSION.title}</h1>
-          <p>{MISSION.intro}</p>
+          <div class="g-eyebrow">Travel game · {availableCities.find((c) => c.id === M.city)?.name}</div>
+          <h1>{M.icon} {M.title}</h1>
+          <p>{M.intro}</p>
           <ul class="g-controls">
             <li><kbd>W A S D</kbd> or the joystick to walk, <kbd>Shift</kbd> to run</li>
             <li>Drag to look around</li>
             <li><kbd>E</kbd> or the button to interact</li>
-            <li>📱 Phone: wallet, phrasebook and objectives</li>
+            <li>📱 Phone: wallet, phrasebook and objectives · 🔊 sound and announcements</li>
           </ul>
           <div class="g-row">
             {resume && <button class="btn primary" onClick={() => onStart(false)}>Continue</button>}
             <button class={`btn ${resume ? 'ghost' : 'primary'}`} onClick={() => onStart(true)}>{resume ? 'Start over' : 'Start'}</button>
+            <button class="btn ghost" onClick={() => go('play')}>All missions</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Summary({ mission: M, onAgain }: { mission: GameMission; onAgain: () => void }) {
+  const s = save.value!;
+  const st = stars(s.manners);
+  return (
+    <div class="g-modal">
+      <div class="g-card g-light">
+        <div class="g-body">
+          <div class="g-eyebrow">Mission complete</div>
+          <h1>{'★'.repeat(st)}{'☆'.repeat(3 - st)} {M.title}</h1>
+          <div class="g-stats">
+            <div><b>{money(s.spent)}</b><small>spent</small></div>
+            <div><b>{s.manners}</b><small>manners</small></div>
+            <div><b>{s.phrases.length}</b><small>phrases learned</small></div>
+            <div><b>+{M.xp}</b><small>XP</small></div>
+          </div>
+          <p>{M.summary}</p>
+          <div class="g-row">
+            <button class="btn primary" onClick={() => go('play')}>More missions</button>
+            <button class="btn ghost" onClick={onAgain}>Play again</button>
             <button class="btn ghost" onClick={() => go('explore')}>Back to the map</button>
           </div>
         </div>
@@ -281,33 +352,7 @@ function Intro({ onStart }: { onStart: (fresh: boolean) => void }) {
   );
 }
 
-function Summary({ onAgain }: { onAgain: () => void }) {
-  const s = save.value!;
-  const stars = s.manners >= 8 ? 3 : s.manners >= 5 ? 2 : 1;
-  return (
-    <div class="g-modal">
-      <div class="g-card g-light">
-        <div class="g-body">
-          <div class="g-eyebrow">Mission complete</div>
-          <h1>{'★'.repeat(stars)}{'☆'.repeat(3 - stars)} Welcome to Tokyo!</h1>
-          <div class="g-stats">
-            <div><b>{yen(s.spent)}</b><small>spent</small></div>
-            <div><b>{s.manners}</b><small>manners</small></div>
-            <div><b>{s.phrases.length}</b><small>phrases learned</small></div>
-            <div><b>+{MISSION.xp}</b><small>XP</small></div>
-          </div>
-          <p>You withdrew cash, bought an IC card, rode Keikyu and the Yamanote Line, found the East Exit and bought lunch in Japanese.</p>
-          <div class="g-row">
-            <button class="btn primary" onClick={() => go('explore')}>Back to the map</button>
-            <button class="btn ghost" onClick={onAgain}>Play again</button>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function Phone({ onClose }: { onClose: () => void }) {
+function Phone({ mission: M, onClose }: { mission: GameMission; onClose: () => void }) {
   const s = save.value!;
   const [tab, setTab] = useState<'wallet' | 'phrases' | 'tasks'>('wallet');
   return (
@@ -318,18 +363,19 @@ function Phone({ onClose }: { onClose: () => void }) {
           <button class="g-x" aria-label="Close" onClick={onClose}>✕</button>
         </div>
         {tab === 'wallet' && <div class="g-phone-body">
-          <div class="g-money"><span>Cash</span><b>{yen(s.wallet.cash)}</b></div>
-          <div class="g-money"><span>IC card {s.wallet.ic.owned ? `(${s.wallet.ic.name})` : '(none yet)'}</span><b>{yen(s.wallet.ic.balance)}</b></div>
-          <div class="g-money"><span>Bank card (available)</span><b>{yen(s.wallet.card)}</b></div>
-          <div class="g-money"><span>Spent today</span><b>{yen(s.spent)}</b></div>
+          <div class="g-money"><span>Cash</span><b>{money(s.wallet.cash)}</b></div>
+          <div class="g-money"><span>{s.wallet.ic.owned ? s.wallet.ic.name : 'Transit card (none yet)'}</span><b>{money(s.wallet.ic.balance)}</b></div>
+          <div class="g-money"><span>Bank card (available)</span><b>{money(s.wallet.card)}</b></div>
+          {M.fareCap !== undefined && <div class="g-money"><span>Fares today (cap {money(M.fareCap)})</span><b>{money(s.wallet.capSpent)}</b></div>}
+          <div class="g-money"><span>Spent today</span><b>{money(s.spent)}</b></div>
           {s.bag.length > 0 && <p class="muted">Basket: {s.bag.map((b) => b.name).join(', ')}</p>}
         </div>}
         {tab === 'phrases' && <div class="g-phone-body">
-          {s.phrases.length === 0 && <p class="muted">Phrases you use appear here.</p>}
-          {s.phrases.map((k) => PHRASES[k] && <div key={k} class="g-phrase"><b>{PHRASES[k].ro}</b><span class="jp">{PHRASES[k].jp}</span><small>{PHRASES[k].en}</small></div>)}
+          {s.phrases.length === 0 && <p class="muted">Phrases you use appear here. Tap one to hear it.</p>}
+          {s.phrases.map((k) => M.phrases[k] && <button key={k} class="g-phrase" onClick={() => fx.speak(M.phrases[k].local, M.lang)}><b>{M.phrases[k].ro}</b><span class="jp">{M.phrases[k].local}</span><small>{M.phrases[k].en}</small></button>)}
         </div>}
         {tab === 'tasks' && <div class="g-phone-body">
-          {MISSION.objectives.map((o) => <div key={o.id} class={`g-task${flags.value.has(o.flag) ? ' done' : ''}`}>{flags.value.has(o.flag) ? '✓' : '○'} {o.text}</div>)}
+          {M.objectives.map((o) => <div key={o.id} class={`g-task${flags.value.has(o.flag) ? ' done' : ''}`}>{flags.value.has(o.flag) ? '✓' : '○'} {o.text}</div>)}
         </div>}
       </div>
     </div>

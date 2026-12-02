@@ -74,6 +74,11 @@ export const HANEDA: LocationDef = {
   floor: 0xd9d4c7,
   wall: 0xeef0ef,
   ceiling: 8,
+  ambient: 'hall',
+  announce: [
+    { text: 'まもなく、1番線に、品川方面行きの電車が参ります。黄色い線の内側までお下がりください。', lang: 'ja-JP', every: 45 },
+    { text: 'The train for Shinagawa will soon arrive at platform 1. Please stand behind the yellow line.', lang: 'en-US', every: 45 },
+  ],
   spawns: {
     arrivals: { at: [-32, 0], heading: -Math.PI / 2 },
   },
@@ -102,13 +107,11 @@ export const HANEDA: LocationDef = {
     { at: [-1, 11.4], size: [12, 0.06], color: 0xf2c94c },
   ],
   interactables: [
-    { id: 'atm', kind: 'atm', at: [-20.3, -17.7], label: 'Use the ATM', radius: 1.8 },
-    { id: 'exchange', kind: 'info', at: [-29, -16.4], label: 'Currency exchange', radius: 2 },
-    { id: 'info', kind: 'npc', at: [-12.6, 6], label: 'Ask at Information', radius: 2 },
-    { id: 'ticket', kind: 'ticket', at: [16.4, -17.6], label: 'Use a ticket machine', radius: 2.4 },
-    { id: 'gate1', kind: 'gate', at: [23, -5], label: 'Tap in', blocks: 28, radius: 1.6 },
-    { id: 'gate2', kind: 'gate', at: [23, -1], label: 'Tap in', blocks: 29, radius: 1.6 },
-    { id: 'gate3', kind: 'gate', at: [23, 3], label: 'Tap in', blocks: 30, radius: 1.6 },
+    { id: 'atm', kind: 'machine', script: 'atm', at: [-20.3, -17.7], label: 'Use the ATM', radius: 1.8 },
+    { id: 'exchange', kind: 'npc', script: 'exchange', at: [-29, -16.4], label: 'Currency exchange', radius: 2 },
+    { id: 'info', kind: 'npc', script: 'info', at: [-12.6, 6], label: 'Ask at Information', radius: 2, emote: 'bow' },
+    { id: 'ticket', kind: 'machine', script: 'pasmo', at: [16.4, -17.6], label: 'Use a ticket machine', radius: 2.4 },
+    ...[[-5, 28], [-1, 29], [3, 30]].map(([z, b], i) => ({ id: `gate${i + 1}`, kind: 'gate' as const, at: [23, z] as [number, number], label: 'Tap your IC card', blocks: b, radius: 1.6, gate: { pay: 'ic' as const, dir: 'in' as const, min: 200, flag: 'gate-in' } })),
     { id: 'board', kind: 'train', at: [33.4, -10], label: 'Board the train to Shinagawa', radius: 1.8, requires: 'zone:queue' },
   ],
   zones: [
@@ -163,6 +166,11 @@ export const SHINJUKU: LocationDef = {
   floor: 0xcfcac0,
   wall: 0xeceeed,
   ceiling: 5,
+  ambient: 'station',
+  announce: [
+    { text: '新宿、新宿です。お忘れ物のないよう、ご注意ください。', lang: 'ja-JP', every: 40 },
+    { text: 'Shinjuku. Please make sure you have all your belongings with you.', lang: 'en-US', every: 40 },
+  ],
   spawns: { platform: { at: [-26, 0], heading: -Math.PI / 2 } },
   boxes: shinjukuBoxes,
   signs: [
@@ -177,8 +185,8 @@ export const SHINJUKU: LocationDef = {
     sign([8, 2.4, -1.05], 'NewDays', 'kiosk', { rotY: Math.PI, bg: '#16a34a', size: [2.6, 0.6] }),
   ],
   interactables: [
-    { id: 'gate-a', kind: 'gate', at: [-15, -2], label: 'Tap out', blocks: 4, radius: 1.6 },
-    { id: 'gate-b', kind: 'gate', at: [-15, 2], label: 'Tap out', blocks: 5, radius: 1.6 },
+    { id: 'gate-a', kind: 'gate', at: [-15, -2], label: 'Tap out', blocks: 4, radius: 1.6, gate: { pay: 'ic', dir: 'out', fare: 540, flag: 'gate-out' } },
+    { id: 'gate-b', kind: 'gate', at: [-15, 2], label: 'Tap out', blocks: 5, radius: 1.6, gate: { pay: 'ic', dir: 'out', fare: 540, flag: 'gate-out' } },
     { id: 'east', kind: 'door', at: [20, -16.6], label: 'Go out the East Exit', to: { location: 'street', spawn: 'station' }, radius: 2.4 },
   ],
   zones: [
@@ -206,6 +214,7 @@ export const STREET: LocationDef = {
   floor: 0x8f969b,
   wall: 0xcfd6da,
   outdoor: true,
+  ambient: 'street',
   spawns: {
     station: { at: [-20, 16], heading: Math.PI },
     store: { at: [10, -9.2], heading: Math.PI },
@@ -242,7 +251,7 @@ export const STREET: LocationDef = {
     { at: [0, 4.4], size: [56, 0.15], color: 0xf2c94c },
   ],
   interactables: [
-    { id: 'konbini', kind: 'door', at: [10, -10.2], label: 'Enter the convenience store', to: { location: 'konbini', spawn: 'door' }, radius: 2.2 },
+    { id: 'konbini', kind: 'door', at: [10, -10.2], label: 'Enter the convenience store', to: { location: 'konbini', spawn: 'door' }, radius: 2.2, sets: 'in-konbini' },
     { id: 'station', kind: 'door', at: [-20, 19.2], label: 'Back into the station', to: { location: 'shinjuku', spawn: 'platform' }, radius: 2.2 },
   ],
   zones: [{ id: 'crossing', at: [0, 0], size: [18, 8] }],
@@ -262,6 +271,7 @@ export const KONBINI: LocationDef = {
   floor: 0xf3f2ee,
   wall: 0xf8f8f6,
   ceiling: 3.2,
+  ambient: 'shop',
   spawns: { door: { at: [0, 4.8], heading: 0 } },
   boxes: [
     // Shelves (onigiri cooler, drinks fridge, snacks) and the counter.
@@ -281,10 +291,10 @@ export const KONBINI: LocationDef = {
     sign([7.4, 2.4, 1.5], 'Register', 'レジ', { rotY: -Math.PI / 2, bg: '#1aa260', size: [2.4, 0.6] }),
   ],
   interactables: [
-    { id: 'shelf-food', kind: 'shelf', at: [-5.6, -3], label: 'Browse onigiri and bento', radius: 1.6 },
-    { id: 'shelf-drinks', kind: 'shelf', at: [0, -4.5], label: 'Browse drinks', radius: 1.8 },
-    { id: 'shelf-snacks', kind: 'shelf', at: [0, 0], label: 'Browse snacks', radius: 1.6 },
-    { id: 'counter', kind: 'counter', at: [5, 1.5], label: 'Go to the register', radius: 1.8 },
+    { id: 'shelf-food', kind: 'shelf', shop: 'food', at: [-5.6, -3], label: 'Browse onigiri and bento', radius: 1.6 },
+    { id: 'shelf-drinks', kind: 'shelf', shop: 'drinks', at: [0, -4.5], label: 'Browse drinks', radius: 1.8 },
+    { id: 'shelf-snacks', kind: 'shelf', shop: 'snacks', at: [0, 0], label: 'Browse snacks', radius: 1.6 },
+    { id: 'counter', kind: 'counter', script: 'register', requires: 'bag', blockedSay: 'Pick something from the shelves first.', at: [5, 1.5], label: 'Go to the register', radius: 1.8 },
     { id: 'out', kind: 'door', at: [0, 5.4], label: 'Leave the store', to: { location: 'street', spawn: 'store' }, radius: 1.4 },
   ],
   standing: [{ at: [6.9, 1.5], heading: -Math.PI / 2, shirt: 0x1aa260 }],
