@@ -62,6 +62,7 @@ export class GameEngine {
   private marker = new THREE.Group();
   private markerTarget: THREE.Vector3 | null = null;
   private heading = 0;
+  private vy = 0;
   private speed = 0;
   private inside = new Set<string>();
   private near: InteractableDef | null = null;
@@ -288,6 +289,25 @@ export class GameEngine {
     if (at) this.marker.position.set(at[0], 0, at[1]);
   }
 
+  /** Where to go to reach another location: a door, or an escalator that leads there (or any door). */
+  exitToward(location: string): { x: number; z: number; door?: string } | null {
+    const loc = this.loc;
+    if (!loc) return null;
+    const d = loc.interactables.find((i) => i.kind === 'door' && i.to?.location === location);
+    if (d) return { x: d.at[0], z: d.at[1], door: d.id };
+    const z = [...(loc.zones ?? []), ...this.extraZones].find((zz) => zz.to?.location === location);
+    if (z) return { x: z.at[0], z: z.at[1] };
+    const any = loc.interactables.find((i) => i.kind === 'door');
+    return any ? { x: any.at[0], z: any.at[1], door: any.id } : null;
+  }
+
+  /** Point the marker at a position (objective elsewhere: the way out). */
+  setMarkerAt(p: { x: number; z: number } | null) {
+    this.markerTarget = p ? new THREE.Vector3(p.x, 0, p.z) : null;
+    this.marker.visible = !!p;
+    if (p) this.marker.position.set(p.x, 0, p.z);
+  }
+
   /** Open a gate: its blocking box stops colliding for a few seconds. */
   openGate(it: InteractableDef, ms = 2500) {
     const c = it.blocks !== undefined ? this.boxColliders[it.blocks] : null;
@@ -354,7 +374,9 @@ export class GameEngine {
       const lx = dx * Math.cos(c.rotY) - dz * Math.sin(c.rotY), lz = dx * Math.sin(c.rotY) + dz * Math.cos(c.rotY);
       if (Math.abs(lx) < c.halfW && Math.abs(lz) < c.halfL) { cx += c.vx; cz += c.vz; }
     }
-    const desired = { x: (vx + cx) * dt, y: -9.81 * dt * 0.6, z: (vz + cz) * dt };
+    // Gravity as a vertical speed: small while grounded (no sliding down slopes), falling otherwise.
+    this.vy = this.controller.computedGrounded() ? -0.4 : Math.max(-12, this.vy - 9.81 * dt);
+    const desired = { x: (vx + cx) * dt, y: this.vy * dt, z: (vz + cz) * dt };
     this.controller.computeColliderMovement(this.collider, desired);
     const mv = this.controller.computedMovement();
     const p = this.body.translation();

@@ -186,5 +186,5 @@ export const NYC_SUBWAY: GameMission = {
       ],
     },
   },
-  ride: { car: 'nyc-subway', from: 'times-square-42nd-street', to: '79th-street', label: 'Riding the uptown 1', via: 'Local: 50 St, 59 St, 66 St, 72 St, 79 St (time-lapse)', arrive: { location: 'uws', spawn: 'subway' }, flag: 'rode', line: '1' },
+  rides: { main: { car: 'nyc-subway', from: 'times-square-42nd-street', to: '79th-street', label: 'Riding the uptown 1', via: 'Local: 50 St, 59 St, 66 St, 72 St, 79 St (time-lapse)', arrive: { location: 'uws', spawn: 'subway' }, flag: 'rode', line: '1' } },
 };

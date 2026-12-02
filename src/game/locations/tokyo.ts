@@ -1,4 +1,5 @@
 import type { BoxDef, LocationDef, SignDef } from '../types';
+import { HND_BAG, HND_IMM, HND_KEIKYU, HND_LOBBY } from './haneda';
 
 /**
  * Tokyo arrival day. Layouts are simplified but follow the real flow:
@@ -7,135 +8,8 @@ import type { BoxDef, LocationDef, SignDef } from '../types';
  * street → convenience store.
  */
 
-const KEIKYU_RED = '#d6202b';
 const JR_GREEN = '#2e8b3d';
 const sign = (at: SignDef['at'], text: string, sub?: string, o: Partial<SignDef> = {}): SignDef => ({ at, size: [3.4, 0.7], text, sub, bg: '#1d2a2f', fg: '#ffffff', ...o });
-
-// ---------------------------------------------------------------- Haneda Airport Terminal 3
-
-const hanedaBoxes: BoxDef[] = [
-  // Dividing wall between arrivals and the station, with the walkway passage (z 9..15).
-  { at: [-8, 3, -6.5], size: [0.4, 6, 27], color: 0xdfe3e2, solid: true },
-  { at: [-8, 3, 17.6], size: [0.4, 6, 4.8], color: 0xdfe3e2, solid: true },
-  // Moving walkway: belt, handrails (solid, so you stay on it), end plates.
-  { at: [-1, 0.03, 12], size: [14, 0.06, 2.4], color: 0x3a4045 },
-  { at: [-1, 0.5, 10.6], size: [14, 1, 0.25], color: 0x9aa5ab, solid: true },
-  { at: [-1, 0.5, 13.4], size: [14, 1, 0.25], color: 0x9aa5ab, solid: true },
-  { at: [-1, 1.02, 10.6], size: [14, 0.08, 0.3], color: 0x222222 },
-  { at: [-1, 1.02, 13.4], size: [14, 0.08, 0.3], color: 0x222222 },
-  // ATM corner (7 Bank): two machines against the north wall.
-  { at: [-21, 0.85, -18.9], size: [1.1, 1.7, 0.9], color: 0xf4f4f2, solid: true },
-  { at: [-19.6, 0.85, -18.9], size: [1.1, 1.7, 0.9], color: 0xf4f4f2, solid: true },
-  { at: [-21, 1.15, -18.42], size: [0.7, 0.45, 0.04], color: 0x1d4ed8, emissive: 0x0b2a7a },
-  { at: [-19.6, 1.15, -18.42], size: [0.7, 0.45, 0.04], color: 0x1d4ed8, emissive: 0x0b2a7a },
-  // Currency exchange counter and the information desk.
-  { at: [-29, 0.55, -17.5], size: [5, 1.1, 1.2], color: 0xc9a46b, solid: true },
-  { at: [-14, 0.55, 6], size: [4, 1.1, 1.4], color: 0xe9eef0, solid: true },
-  // Arrival doors (decor) and benches.
-  { at: [-35.7, 1.6, 0], size: [0.3, 3.2, 6], color: 0x9ccbe0 },
-  { at: [-24, 0.25, 2], size: [4, 0.5, 0.8], color: 0x6b7280, solid: true },
-  { at: [-24, 0.25, -4], size: [4, 0.5, 0.8], color: 0x6b7280, solid: true },
-  // Station: ticket machines along the north wall.
-  { at: [14, 0.9, -18.8], size: [1.3, 1.8, 1], color: 0xe5e7eb, solid: true },
-  { at: [15.6, 0.9, -18.8], size: [1.3, 1.8, 1], color: 0xe5e7eb, solid: true },
-  { at: [17.2, 0.9, -18.8], size: [1.3, 1.8, 1], color: 0xe5e7eb, solid: true },
-  { at: [18.8, 0.9, -18.8], size: [1.3, 1.8, 1], color: 0xe5e7eb, solid: true },
-  { at: [14, 1.2, -18.27], size: [0.9, 0.6, 0.04], color: 0x0f766e, emissive: 0x053b37 },
-  { at: [15.6, 1.2, -18.27], size: [0.9, 0.6, 0.04], color: 0x0f766e, emissive: 0x053b37 },
-  { at: [17.2, 1.2, -18.27], size: [0.9, 0.6, 0.04], color: 0x0f766e, emissive: 0x053b37 },
-  { at: [18.8, 1.2, -18.27], size: [0.9, 0.6, 0.04], color: 0x0f766e, emissive: 0x053b37 },
-  // Gate line at x = 24: walls either side, gate cabinets, and the flaps (indices 28, 29, 30).
-  { at: [24, 1.5, -15.5], size: [0.4, 3, 9], color: 0xd1d5db, solid: true },
-  { at: [24, 1.5, 15.5], size: [0.4, 3, 9], color: 0xd1d5db, solid: true },
-  { at: [24, 0.5, -7], size: [1.6, 1, 0.3], color: 0x4b5563, solid: true },
-  { at: [24, 0.5, -3], size: [1.6, 1, 0.3], color: 0x4b5563, solid: true },
-  // gate flaps (blocking until you tap)
-  { at: [24, 0.45, -5], size: [0.15, 0.9, 3.6], color: 0xd6202b, solid: true },
-  { at: [24, 0.45, -1], size: [0.15, 0.9, 3.6], color: 0xd6202b, solid: true },
-  { at: [24, 0.45, 3], size: [0.15, 0.9, 3.6], color: 0xd6202b, solid: true },
-  { at: [24, 0.5, 1], size: [1.6, 1, 0.3], color: 0x4b5563, solid: true },
-  { at: [24, 0.5, 5], size: [1.6, 1, 0.3], color: 0x4b5563, solid: true },
-  { at: [24, 0.5, 9], size: [1.6, 1, 6], color: 0x4b5563, solid: true },
-  // Platforms: wall between Platform 1 (north) and Platform 2 (south).
-  { at: [31, 3, 0], size: [10, 6, 0.4], color: 0xdfe3e2, solid: true },
-  // Platform screen doors with the train behind them (x = 35).
-  { at: [34.6, 0.7, -10], size: [0.15, 1.4, 19], color: 0xbfd4dc, solid: true },
-  { at: [34.6, 0.7, 10], size: [0.15, 1.4, 19], color: 0xbfd4dc, solid: true },
-  { at: [35.4, 1.5, -10], size: [1.2, 3, 18], color: 0xf2f2ef },
-  { at: [35.4, 1.1, -10], size: [1.25, 0.25, 18], color: 0xd6202b },
-  { at: [35.4, 2.1, -10], size: [1.25, 0.8, 18], color: 0x9ccbe0 },
-];
-
-export const HANEDA: LocationDef = {
-  id: 'haneda',
-  name: 'Haneda Airport Terminal 3',
-  nameLocal: '羽田空港第3ターミナル',
-  size: [72, 40],
-  floor: 0xd9d4c7,
-  wall: 0xeef0ef,
-  ceiling: 8,
-  ambient: 'hall',
-  announce: [
-    { text: 'まもなく、1番線に、品川方面行きの電車が参ります。黄色い線の内側までお下がりください。', lang: 'ja-JP', every: 45 },
-    { text: 'The train for Shinagawa will soon arrive at platform 1. Please stand behind the yellow line.', lang: 'en-US', every: 45 },
-  ],
-  spawns: {
-    arrivals: { at: [-32, 0], heading: -Math.PI / 2 },
-  },
-  boxes: hanedaBoxes,
-  signs: [
-    sign([-35.5, 3.8, 0], 'Arrivals', '到着 · Welcome to Japan', { rotY: Math.PI / 2, size: [5, 1] }),
-    sign([-20.3, 2.4, -18.4], 'ATM', '7 Bank · overseas cards OK', { bg: '#f59e0b', fg: '#1d2a2f', size: [2.8, 0.8] }),
-    sign([-29, 2.2, -16.8], 'Currency exchange', '両替', { bg: '#7c5c2e', size: [3.6, 0.8] }),
-    sign([-14, 2.4, 6], 'Information', '案内所', { bg: '#2563eb', size: [3, 0.8], rotY: Math.PI / 2 }),
-    sign([-8.3, 4.2, 12], 'Trains', '電車 · Keikyu Line · Monorail', { rotY: -Math.PI / 2, size: [4.4, 0.9], arrow: '→' }),
-    sign([16.4, 2.7, -18.25], 'Tickets · IC cards', 'きっぷ · PASMO', { bg: KEIKYU_RED, size: [5.6, 0.8] }),
-    sign([23.7, 3.6, 0], 'Keikyu Line', '京急線 · Gates', { rotY: -Math.PI / 2, bg: KEIKYU_RED, size: [4.6, 0.9] }),
-    sign([29, 3.6, -0.3], 'Platform 1', '品川・横浜方面 · for Shinagawa, Yokohama', { rotY: Math.PI, bg: KEIKYU_RED, size: [5.4, 0.9], arrow: '↑' }),
-    sign([29, 3.6, 0.3], 'Platform 2', '羽田空港第1・第2ターミナル方面', { bg: '#475569', size: [5.4, 0.9], arrow: '↓' }),
-    sign([34.4, 2.4, -14], 'Shinagawa · Yokohama', '品川・横浜方面', { rotY: -Math.PI / 2, bg: KEIKYU_RED, size: [4, 0.7] }),
-  ],
-  decals: [
-    // Queue markings on Platform 1 (two lines per door) and the yellow tactile strip.
-    { at: [33.2, -10], size: [1.6, 0.18], color: 0x2fa36b },
-    { at: [33.2, -9], size: [1.6, 0.18], color: 0x2fa36b },
-    { at: [32.2, -11.4], size: [0.6, 0.6], color: 0x2fa36b },
-    { at: [32.2, -7.6], size: [0.6, 0.6], color: 0x2fa36b },
-    { at: [34, -10], size: [0.4, 19], color: 0xf2c94c },
-    { at: [34, 10], size: [0.4, 19], color: 0xf2c94c },
-    // Walkway direction arrows
-    { at: [-1, 11.4], size: [12, 0.06], color: 0xf2c94c },
-  ],
-  interactables: [
-    { id: 'atm', kind: 'machine', script: 'atm', at: [-20.3, -17.7], label: 'Use the ATM', radius: 1.8 },
-    { id: 'exchange', kind: 'npc', script: 'exchange', at: [-29, -16.4], label: 'Currency exchange', radius: 2 },
-    { id: 'info', kind: 'npc', script: 'info', at: [-12.6, 6], label: 'Ask at Information', radius: 2, emote: 'bow' },
-    { id: 'ticket', kind: 'machine', script: 'pasmo', at: [16.4, -17.6], label: 'Use a ticket machine', radius: 2.4 },
-    ...[[-5, 28], [-1, 29], [3, 30]].map(([z, b], i) => ({ id: `gate${i + 1}`, kind: 'gate' as const, at: [23, z] as [number, number], label: 'Tap your IC card', blocks: b, radius: 1.6, gate: { pay: 'ic' as const, dir: 'in' as const, min: 200, flag: 'gate-in' } })),
-    { id: 'board', kind: 'train', at: [33.4, -10], label: 'Board the train to Shinagawa', radius: 1.8, requires: 'zone:queue' },
-  ],
-  zones: [
-    { id: 'walkway', at: [-1, 12], size: [12, 2.4] },
-    { id: 'concourse', at: [12, 0], size: [16, 38] },
-    { id: 'platform1', at: [30, -10], size: [10, 19] },
-    { id: 'platform2', at: [30, 10], size: [10, 19] },
-    { id: 'queue', at: [32.6, -10], size: [2.2, 2.6] },
-  ],
-  standing: [
-    { at: [-29, -18.6], heading: 0, staff: true },
-    { at: [-14, 7.4], heading: Math.PI, staff: true },
-    { at: [25.4, 7], heading: -Math.PI / 2, staff: true },
-    { at: [32.6, -6.4], heading: -Math.PI / 2, shirt: 0x334155 },
-    { at: [32.6, -5.6], heading: -Math.PI / 2, shirt: 0x9333ea },
-  ],
-  walkers: [
-    { path: [[-34, 3], [-10, 12], [6, 12], [12, -10], [6, 12], [-10, 12]], speed: 1.3 },
-    { path: [[-30, -6], [-20, -14], [-12, -2], [-30, -6]], speed: 1.1 },
-    { path: [[-26, 14], [-14, 16], [-26, 14]], speed: 1.0 },
-    { path: [[8, 4], [20, -12], [8, 4]], speed: 1.4 },
-    { path: [[26, -16], [32, -16], [26, -16]], speed: 0.9, shirt: 0x0ea5e9 },
-  ],
-};
 
 // ---------------------------------------------------------------- Shinjuku station (JR) concourse
 
@@ -305,4 +179,4 @@ export const KONBINI: LocationDef = {
   standing: [{ at: [6.9, 1.5], heading: -Math.PI / 2, shirt: 0x1aa260 }],
 };
 
-export const TOKYO_LOCATIONS: Record<string, LocationDef> = { haneda: HANEDA, shinjuku: SHINJUKU, street: STREET, konbini: KONBINI };
+export const TOKYO_LOCATIONS: Record<string, LocationDef> = { 'hnd-imm': HND_IMM, 'hnd-bag': HND_BAG, 'hnd-lobby': HND_LOBBY, 'hnd-keikyu': HND_KEIKYU, shinjuku: SHINJUKU, street: STREET, konbini: KONBINI };

@@ -210,9 +210,10 @@ function escalator(p: PropDef): Built {
   built.conveyors.push({ x: c.x, z: c.z, halfW: W / 2, halfL: L / 2 + 0.6, rotY: r, vx: dirW.x * 0.5, vz: dirW.z * 0.5 });
   if (down) {
     // Hole in the floor over the run, pit walls, and a landing at the bottom.
-    const hc = world(0, 0.3);
+    // The floor overlaps the first half metre of the ramp, so stepping on is a small drop, not a lip.
+    const hc = world(0, 0.85);
     const ang = Math.abs(Math.sin(r)) > 0.7;
-    built.holes.push({ x: hc.x, z: hc.z, w: ang ? L + 1 : W + 0.6, d: ang ? W + 0.6 : L + 1 });
+    built.holes.push({ x: hc.x, z: hc.z, w: ang ? L + 0.9 : W + 0.6, d: ang ? W + 0.6 : L + 0.9 });
     const pit = new THREE.Group();
     const pw = lam(0x6b7280);
     for (const sx of [-1, 1]) { const w = new THREE.Mesh(new THREE.BoxGeometry(0.1, rise + 0.5, L + 1), pw); w.position.set(sx * (W / 2 + 0.3), -rise / 2, 0.3); pit.add(w); }

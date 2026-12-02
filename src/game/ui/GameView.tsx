@@ -36,6 +36,8 @@ function Mission({ mission: M }: { mission: GameMission }) {
   const handlers = useRef({ use: (_: InteractableDef) => {}, zone: (_z: ZoneDef, _s: number) => {} });
   const scripted = useRef<{ i: number; t: number; dwell: number } | null>(null);
   const lastAnnounced = useRef('');
+  const rideId = useRef('main');
+  const ride = () => M.rides?.[rideId.current];
 
   // ---------------------------------------------------------------- engine and sound
   useEffect(() => {
@@ -89,10 +91,7 @@ function Mission({ mission: M }: { mission: GameMission }) {
     const o = M.objectives.find((x) => !flags.value.has(x.flag));
     if (!o) { e.setMarker(null); return; }
     if (o.location === loc.id) e.setMarker(o.target ?? null);
-    else {
-      const door = loc.interactables.find((i) => i.kind === 'door' && i.to?.location === o.location) ?? loc.interactables.find((i) => i.kind === 'door');
-      e.setMarker(door?.id ?? null);
-    }
+    else e.setMarkerAt(e.exitToward(o.location));
   });
 
   // Etiquette questions fire once, when their trigger flag is first set.
@@ -122,13 +121,13 @@ function Mission({ mission: M }: { mission: GameMission }) {
 
   // A map ride ends (arrived, or the player left it): continue at the destination.
   useSignalEffect(() => {
-    if (gameRiding.value && !rideRequest.value && M.ride?.from && !scripted.current) finishRide();
+    if (gameRiding.value && !rideRequest.value && ride()?.from && !scripted.current) finishRide();
   });
 
   // Inside the train: windows, door displays and announcements follow the ride.
   useEffect(() => {
     const h = setInterval(() => {
-      const R = M.ride, e = eng.current;
+      const R = ride(), e = eng.current;
       if (!gameRiding.peek() || !R || !e) return;
       const dt = 0.2;
       let speed = 0, tunnel = false, next = '', nextLocal = '', at = false;
@@ -181,7 +180,7 @@ function Mission({ mission: M }: { mission: GameMission }) {
     switch (it.kind) {
       case 'door': if (it.to) enter(it.to.location, it.to.spawn); break;
       case 'gate': gate(it); break;
-      case 'train': board(); break;
+      case 'train': board(it.ride ?? 'main'); break;
       case 'shelf': panel.value = { kind: 'shelf', id: it.shop ?? '' }; break;
       default: if (it.script && M.scripts[it.script]) panel.value = { kind: 'script', id: it.script };
     }
@@ -220,9 +219,10 @@ function Mission({ mission: M }: { mission: GameMission }) {
     eng.current?.openGate(it);
   }
 
-  function board() {
-    const R = M.ride;
+  function board(id: string) {
+    const R = M.rides?.[id];
     if (!R) return;
+    rideId.current = id;
     setFlag('ride-start');
     const car = trainCar(R.car);
     lastAnnounced.current = '';
@@ -245,7 +245,7 @@ function Mission({ mission: M }: { mission: GameMission }) {
   }
 
   function finishRide() {
-    const R = M.ride!;
+    const R = M.rides![rideId.current];
     scripted.current = null;
     gameRiding.value = false;
     gameRideView.value = 'inside';
@@ -314,10 +314,10 @@ function Mission({ mission: M }: { mission: GameMission }) {
         </>
       )}
 
-      {riding && M.ride && (
+      {riding && ride() && (
         <div class="g-ride-note">
-          <b>{M.ride.label}</b>{M.ride.via && <span>{M.ride.via}</span>}
-          {M.ride.from && <button class="g-btn" onClick={() => (gameRideView.value = outside ? 'inside' : 'outside')}>{outside ? '🚃 Back inside' : '🏙️ View outside'}</button>}
+          <b>{ride()!.label}</b>{ride()!.via && <span>{ride()!.via}</span>}
+          {ride()!.from && <button class="g-btn" onClick={() => (gameRideView.value = outside ? 'inside' : 'outside')}>{outside ? '🚃 Back inside' : '🏙️ View outside'}</button>}
           <button class="g-btn" onClick={() => (scripted.current ? finishRide() : stopRide())}>Skip ahead ⏭</button>
         </div>
       )}

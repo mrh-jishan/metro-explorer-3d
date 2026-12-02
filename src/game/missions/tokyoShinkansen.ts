@@ -196,5 +196,5 @@ export const TOKYO_SHINKANSEN: GameMission = {
       ],
     },
   },
-  ride: { car: 'shinkansen', from: 'tokyo', to: 'shinagawa', label: 'Riding the Tōkaidō Shinkansen', via: 'First stop: Shinagawa (time-lapse)', arrive: { location: 'sk-car', spawn: 'door' }, flag: 'rode', line: 'JT' },
+  rides: { main: { car: 'shinkansen', from: 'tokyo', to: 'shinagawa', label: 'Riding the Tōkaidō Shinkansen', via: 'First stop: Shinagawa (time-lapse)', arrive: { location: 'sk-car', spawn: 'door' }, flag: 'rode', line: 'JT' } },
 };

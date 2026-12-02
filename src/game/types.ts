@@ -59,6 +59,8 @@ export interface InteractableDef {
   blockedSay?: string;
   /** Flag set when used (e.g. entering a shop). */
   sets?: string;
+  /** train: which of the mission's rides this boards (default 'main'). */
+  ride?: string;
   /** Played when used. */
   emote?: Emote;
 }
@@ -229,6 +231,13 @@ export interface ZoneTip {
   speak?: { text: string; lang: string };
 }
 
+export interface Ride {
+  label: string; via?: string; car: TrainStyle; arrive: { location: string; spawn: string }; flag: string;
+  from?: string; to?: string; operator?: string; line?: string;
+  stops?: { name: string; local?: string; min: number; tunnel?: boolean }[];
+  doors?: 'left' | 'right';
+}
+
 export interface Currency { symbol: string; minor: 0 | 2; code: string }
 
 export interface GameMission {
@@ -256,16 +265,12 @@ export interface GameMission {
   zones?: Record<string, ZoneTip>;
   phrases: Record<string, { local: string; ro: string; en: string }>;
   /**
-   * The ride: board at a 'train' interactable, ride inside the car (and, for
-   * lines on the map, the real train in the 3D city), then continue at `arrive`.
-   * Map rides give from/to (and operator or line); rides outside the map give `stops`.
+   * Rides, by id: board at a 'train' interactable (its `ride`, default 'main'),
+   * ride inside the car (and, for lines on the map, the real train in the 3D
+   * city), then continue at `arrive`. Map rides give from/to (and operator or
+   * line); rides outside the map give `stops`.
    */
-  ride?: {
-    label: string; via?: string; car: TrainStyle; arrive: { location: string; spawn: string }; flag: string;
-    from?: string; to?: string; operator?: string; line?: string;
-    stops?: { name: string; local?: string; min: number; tunnel?: boolean }[];
-    doors?: 'left' | 'right';
-  };
+  rides?: Record<string, Ride>;
   /** Language for announcements and the player's speech (BCP 47). */
   lang: string;
   xp: number;

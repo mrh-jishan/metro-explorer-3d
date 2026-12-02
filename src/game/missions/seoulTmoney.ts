@@ -215,5 +215,5 @@ export const SEOUL_TMONEY: GameMission = {
       ],
     },
   },
-  ride: { car: 'seoul-metro', from: 'seoul', to: 'myeong-dong', label: 'Riding Line 4', via: 'Toward Danggogae: Hoehyeon, Myeong-dong (time-lapse)', arrive: { location: 'myeongdong-stn', spawn: 'platform' }, flag: 'rode', line: '4' },
+  rides: { main: { car: 'seoul-metro', from: 'seoul', to: 'myeong-dong', label: 'Riding Line 4', via: 'Toward Danggogae: Hoehyeon, Myeong-dong (time-lapse)', arrive: { location: 'myeongdong-stn', spawn: 'platform' }, flag: 'rode', line: '4' } },
 };
