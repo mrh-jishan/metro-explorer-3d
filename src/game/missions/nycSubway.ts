@@ -9,7 +9,7 @@ import { darkSign, facade, gateLine } from './common';
 const USD = { symbol: '$', minor: 2, code: 'USD' } as const;
 const MTA_RED = '#ee352e';
 
-const MIDTOWN: LocationDef = {
+export const MIDTOWN: LocationDef = {
   id: 'midtown', name: '7th Ave & W 42nd St', nameLocal: 'Times Square', size: [50, 40], floor: 0x7f868b, wall: 0xcbd5db, outdoor: true, sky: 0xc9dbe6, ambient: 'street',
   spawns: { hotel: { at: [-18, 14], heading: 0 } },
   boxes: [

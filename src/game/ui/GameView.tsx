@@ -215,6 +215,7 @@ function Mission({ mission: M }: { mission: GameMission }) {
     }
     fx.sfx('ok');
     setFlag(g.flag);
+    if (g.also) setFlag(g.also);
     say(`${g.pay === 'contactless' ? 'Beep, GO.' : g.pay === 'ic' ? 'Piko!' : 'Whirr, click.'} ${msg}`, 'good');
     eng.current?.openGate(it);
   }

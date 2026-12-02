@@ -29,6 +29,8 @@ export interface GateDef {
   /** ticket gates: the flag that means you hold a valid ticket, and the message if not. */
   needs?: string;
   missing?: string;
+  /** A second flag set on success (e.g. "through the gates", whichever line you chose). */
+  also?: string;
   dir: 'in' | 'out';
   /** Fare charged here (out gates, or flat fares charged on entry). */
   fare?: number;

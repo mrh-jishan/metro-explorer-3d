@@ -77,7 +77,10 @@ visitors, with real phrases, real etiquette and the real train ride in between:
 
 | Mission | City | What you practise |
 |---|---|---|
-| Arrival day | Tokyo | 7 Bank ATM (take your card first), PASMO (cash only, deposit), gates, Platform 1 and queueing, Keikyu + JR ride, fare adjustment machine, East Exit, konbini register phrases |
+| Arrival day | Tokyo | Haneda T3: immigration (Visit Japan Web QR, fingerprints, photo), carousel and tag check, customs e-gates, 7 Bank ATM, escalator down to Keikyu (stand left), PASMO, gates, Platform 1 and queueing, Keikyu + JR ride, fare adjustment machine, East Exit, konbini phrases |
+| Landing at JFK | New York | CBP passport control, food declaration, bank ATM fee, AirTrain (free inside, ≈ $8.75 at Jamaica), OMNY, E train to Times Square |
+| Landing at Heathrow | London | ePassport gates and the ETA, green / red channels, declining "home currency" conversion at the cash machine, Elizabeth line (≈ £13.90) or Heathrow Express (≈ £26) to Paddington |
+| Landing at Incheon | Seoul | immigration (fingerprints, photo), customs, Global ATM, T-money at CU (cash only), AREX all-stop (≈ ₩4,750) or Express (₩13,000) to Seoul Station |
 | A shrine and a bowl of ramen | Tokyo | torii bow, temizuya steps, offering and two bows / two claps / one bow, omikuji, meal-ticket machine, itadakimasu / gochisōsama, no tipping |
 | Your first Shinkansen | Tokyo | reserved seat (E side for Mt Fuji), oversized luggage rule, ekiben, two-ticket transfer gates, car numbers, cleaning crew, asking before reclining |
 | Your first subway ride | New York | Uptown vs Downtown entrances, OMNY ($2.90, weekly cap), local 1 vs express 2/3, deli ordering ("regular" coffee), tipping |
@@ -92,6 +95,21 @@ visitors, with real phrases, real etiquette and the real train ride in between:
   (WebAssembly, loaded only when the game opens), kinematic character
   controller, third-person camera that rises over your shoulder in tight
   rooms, keyboard / mouse / touch joystick.
+- Airports (`src/game/locations/airports.ts`, `haneda.ts`): immigration hall
+  (queue lanes, officer booths, e-gates or kiosks), baggage hall (carousels with
+  flight screens, customs e-gates or green / red channels) and arrivals hall
+  (branded ATMs, kiosks, arrivals board, escalator to the trains), themed per
+  airport (Heathrow's black-on-yellow signs, Japan / Korea white on charcoal).
+- Props (`src/game/engine/prefabs.ts`): detailed ATMs (screen, keypad, card and
+  cash slots), ticket machines, escalators you ride (moving steps, a real hole
+  in the floor, carried at step speed), booths, e-gates, carousels with moving
+  bags, queue lanes, kiosks, boards.
+- Trains (`src/game/locations/trains.ts`): every ride happens inside a walkable
+  car styled after the real stock (Japanese commuter, Shinkansen, NYC subway,
+  Tube, Elizabeth line, Heathrow Express, AREX, Seoul metro, AirTrain): windows
+  show the scenery or tunnel passing at the train's speed, door displays show
+  the next station, announcements are spoken. Lines on the map also run in the
+  3D city meanwhile ("View outside").
 - People: skinned characters generated in code (19-bone skeleton, smooth
   joints, idle / walk / run blended by speed, bow / wave / clap / pray / nod).
 - Sound: synthesised with Web Audio (ambience per place, footsteps, gate and

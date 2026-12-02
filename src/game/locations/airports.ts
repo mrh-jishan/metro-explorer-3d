@@ -61,7 +61,7 @@ export function immigrationHall(o: {
   const zones: ZoneDef[] = [{ id: 'residents', at: [9, 4], size: [5, 6] }, { id: 'visitors', at: [-8, 4], size: [6, 6] }];
   return {
     id: o.id, name: o.name, nameLocal: o.local, size: [40, 30], floor: t.floor, wall: t.wall, ceiling: 7, ambient: 'hall', announce: o.announce,
-    spawns: { gate: { at: [0, 13], heading: 0 } },
+    spawns: { gate: { at: [0, 9.5], heading: 0 } },
     boxes, signs, props, interactables, zones,
     standing: [
       ...[-14, -10.8, -7.6, -4.4, 6, 9.2, 12.4].map((x) => ({ at: [x, -4.6] as [number, number], heading: Math.PI, staff: true })),
@@ -109,7 +109,7 @@ export function baggageHall(o: {
   interactables.push({ id: 'next', kind: 'door', at: [0, -15], label: o.nextLabel, to: o.next, radius: 2.6, requires: 'customs', blockedSay: 'Collect your bag and clear customs first.' });
   return {
     id: o.id, name: o.name, nameLocal: o.local, size: [46, 34], floor: t.floor, wall: t.wall, ceiling: 7, ambient: 'hall',
-    spawns: { imm: { at: [0, 15], heading: 0 } },
+    spawns: { imm: { at: [-3, 11], heading: 0 } },
     boxes, signs, props, interactables, zones,
     standing: [
       ...[-6.6, -6.4, -11.6, 6.6, 11.6, 6.4].map((x, i) => ({ at: [x, -2 + i * 1.4] as [number, number], heading: x < 0 ? -Math.PI / 2 : Math.PI / 2, shirt: [0x334155, 0x9f1239, 0xe2e8f0, 0x0e7490, 0x1f2937, 0xf59e0b][i] })),
@@ -148,7 +148,7 @@ export function arrivalsHall(o: {
   ];
   return {
     id: o.id, name: o.name, nameLocal: o.local, size: [60, 34], floor: t.floor, wall: t.wall, ceiling: 8, ambient: 'hall', announce: o.announce,
-    spawns: { customs: { at: [-6, 15], heading: 0 }, back: { at: [16, 2], heading: Math.PI / 2 } },
+    spawns: { customs: { at: [4, 12], heading: 0.4 }, back: { at: [16, 2], heading: Math.PI / 2 } },
     boxes: [
       // Meeting barrier with greeters, sliding doors you came through.
       { at: [-6, 0.5, 10.5], size: [14, 1, 0.12], color: 0x9ca3af, solid: true },
