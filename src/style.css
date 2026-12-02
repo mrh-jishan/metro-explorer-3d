@@ -903,3 +903,7 @@ body[data-riding='1'] .fps { top: 66px; }
 }
 /* Phones: full width between the 8px margins (the base max-width made it lopsided). */
 @media (max-width: 720px) { .timebar { max-width: none; } }
+
+/* Touch: the page itself never pinch-zooms (the map handles pinches); panels still scroll. */
+html, body { touch-action: pan-x pan-y; }
+#labels .map-label { touch-action: none; }

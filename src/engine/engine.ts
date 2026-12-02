@@ -210,6 +210,38 @@ export function createEngine(container: HTMLElement, labelLayer: HTMLElement, ho
   el.addEventListener('pointermove', (e) => { if (!e.buttons) hoverQueued = e; });
   el.addEventListener('wheel', () => { controls.autoRotate = false; fly = null; }, { passive: true });
 
+  // Two-finger pinch where a finger lands on a map label (labels sit above the
+  // canvas, so OrbitControls never sees that finger and the browser would zoom
+  // the page instead). Pinches entirely on the canvas stay with OrbitControls.
+  let pinchD = 0;
+  const onMap = (t: Touch) => t.target instanceof Node && (t.target === el || labelLayer.contains(t.target));
+  const span = (ts: TouchList) => Math.hypot(ts[0].clientX - ts[1].clientX, ts[0].clientY - ts[1].clientY);
+  const onTouchStart = (e: TouchEvent) => {
+    if (e.touches.length !== 2 || rider.active) return;
+    const ts = [...e.touches];
+    if (!ts.every(onMap) || ts.every((t) => t.target === el)) return;
+    pinchD = span(e.touches);
+    controls.autoRotate = false; fly = null;
+    e.preventDefault();
+  };
+  const onTouchMove = (e: TouchEvent) => {
+    if (!pinchD || e.touches.length !== 2) return;
+    const d = span(e.touches);
+    camera.zoom = Math.min(controls.maxZoom, Math.max(controls.minZoom, camera.zoom * (d / pinchD)));
+    camera.updateProjectionMatrix();
+    pinchD = d;
+    e.preventDefault();
+  };
+  const onTouchEnd = (e: TouchEvent) => { if (e.touches.length < 2) pinchD = 0; };
+  window.addEventListener('touchstart', onTouchStart, { passive: false });
+  window.addEventListener('touchmove', onTouchMove, { passive: false });
+  window.addEventListener('touchend', onTouchEnd);
+  window.addEventListener('touchcancel', onTouchEnd);
+  // Safari's own pinch-to-zoom gesture events: the map handles pinches, the page never zooms.
+  const noGesture = (e: Event) => e.preventDefault();
+  document.addEventListener('gesturestart', noGesture);
+  document.addEventListener('gesturechange', noGesture);
+
   // ---------------- loop
   const clock = new THREE.Clock();
   const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3(), tmp3 = new THREE.Vector3();
@@ -445,6 +477,12 @@ export function createEngine(container: HTMLElement, labelLayer: HTMLElement, ho
     },
     dispose() {
       cancelAnimationFrame(raf);
+      window.removeEventListener('touchstart', onTouchStart);
+      window.removeEventListener('touchmove', onTouchMove);
+      window.removeEventListener('touchend', onTouchEnd);
+      window.removeEventListener('touchcancel', onTouchEnd);
+      document.removeEventListener('gesturestart', noGesture);
+      document.removeEventListener('gesturechange', noGesture);
       ro.disconnect();
       controls.dispose();
       if (cityRoot) disposeTree(cityRoot);
