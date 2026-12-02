@@ -34,6 +34,7 @@ export interface Network {
   station: Record<string, Station>;
   /** station id → [line id, stop index][] */
   stopsAt: Record<string, [string, number][]>;
+  through?: NonNullable<CityPack['throughServices']>;
   /** Walking links between nearby stops, seconds. */
   walks?: { a: string; b: string; sec: number }[];
 }
@@ -79,7 +80,7 @@ export function buildNetwork(pack: CityPack): Network {
   }
   const stopsAt: Record<string, [string, number][]> = {};
   for (const l of lines) l.net.stops.forEach((s, i) => (stopsAt[s.station] ??= []).push([l.id, i]));
-  return { lines, line: Object.fromEntries(lines.map((l) => [l.id, l])), stations: pack.network.stations, station, stopsAt, walks: walkingLinks(pack.network.stations, lines) };
+  return { lines, line: Object.fromEntries(lines.map((l) => [l.id, l])), stations: pack.network.stations, station, stopsAt, walks: walkingLinks(pack.network.stations, lines), through: pack.throughServices ?? [] };
 }
 
 /**

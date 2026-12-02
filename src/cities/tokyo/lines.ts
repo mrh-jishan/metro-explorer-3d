@@ -68,3 +68,14 @@ export const STATION_NAME_FIXES: Record<string, string> = {
   新高島平: 'Shin-takashimadaira',
   '羽田空港第1・第2ターミナル': 'Haneda Airport Terminal 1 & 2',
 };
+
+/**
+ * Through services (直通運転): passengers stay on board while the train runs
+ * from one line onto another. `sec` is the run time between the two points
+ * (0 when it is the same station).
+ */
+export const THROUGH_SERVICES = [
+  { a: 'KKa', aStation: 'keikyu-kamata', b: 'KK', bStation: 'keikyu-kamata', sec: 30, note: 'Keikyū Airport Line trains continue onto the Keikyū Main Line' },
+  { a: 'KK', aStation: 'shinagawa', b: 'A', bStation: 'sengakuji', sec: 150, note: 'Keikyū trains continue onto the Toei Asakusa Line via Sengakuji' },
+  { a: 'JB', aStation: 'nakano', b: 'T', bStation: 'nakano', sec: 30, note: 'Some Chūō-Sōbu local trains continue onto the Tōzai Line' },
+];

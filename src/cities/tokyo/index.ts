@@ -1,7 +1,7 @@
 import type { CityPack } from '../../core/types';
 import type { TerrainData } from '../../core/types';
 import { CITY_LIST } from '../index';
-import { LINES, OPERATORS } from './lines';
+import { LINES, OPERATORS, THROUGH_SERVICES } from './lines';
 import { DESTINATIONS, STATION_GUIDES } from './destinations';
 import { MISSIONS } from './missions';
 import { COSTS } from './costs';
@@ -19,6 +19,7 @@ const pack: CityPack = {
   stationGuides: STATION_GUIDES,
   missions: MISSIONS,
   costs: COSTS,
+  throughServices: THROUGH_SERVICES,
   realBuildings: plateau.tilesets as unknown as CityPack['realBuildings'],
   home: { center: [35.6812, 139.7400], zoom: 1 },
 };

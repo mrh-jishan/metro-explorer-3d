@@ -87,11 +87,13 @@ export function PlanPanel() {
           <p class="muted small">Leaving now ({formatClock(depart)}, {period.value === 'peak' ? 'rush hour, trains are crowded' : 'normal service'}). Times include walking and the average wait.</p>
           <ol class="legs">
             {j.legs.map((leg, i) => {
-              const start = clock + (i === 0 ? 120 : 180) + leg.waitSec;
+              const start = clock + (leg.through ? 0 : i === 0 ? 120 : 180) + leg.waitSec;
               clock = start + leg.rideSec;
               return (
                 <li key={i} style={{ '--c': leg.line.color }}>
-                  {i > 0 && <div class="leg-transfer">🚶 Change at <b>{net.station[leg.from].name}</b>, about 3 min walk</div>}
+                  {i > 0 && (leg.through
+                    ? <div class="leg-transfer through">🚆 Stay on board at <b>{net.station[leg.from].name}</b>: {leg.through}</div>
+                    : <div class="leg-transfer">🚶 Change at <b>{net.station[leg.from].name}</b>, about 3 min walk</div>)}
                   <div class="leg-head">
                     <LineBadge line={leg.line} />
                     <div><b>{leg.line.name}</b><small>towards {leg.line.heads[leg.dir]}</small></div>

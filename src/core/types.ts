@@ -149,6 +149,8 @@ export interface CityPack {
   stationGuides: Record<string, StationGuide>;
   missions: import('../types').Mission[];
   costs: import('./costs').CostGuide;
+  /** Through services: trains continue from one line onto another (no change of train). */
+  throughServices?: { a: string; aStation: string; b: string; bStation: string; sec: number; note: string }[];
   /** Real 3D building tilesets (e.g. PLATEAU), streamed near the camera. */
   realBuildings?: { url: string; code: string; name: string; bbox: [number, number, number, number] }[];
   /** When runtime networks (e.g. buses) were fetched. */

@@ -17,6 +17,8 @@ export interface Leg {
   rideSec: number;
   waitSec: number;
   km: number;
+  /** Reached by staying on board from the previous leg (through service). */
+  through?: string;
 }
 
 export interface Journey {
@@ -51,7 +53,7 @@ const WALK_TO_PLATFORM = 120;
 const TRANSFER_WALK = 180;
 
 
-interface Edge { to: number; cost: number; kind: 'board' | 'alight' | 'ride' | 'walk'; line?: string; dir?: 0 | 1; km?: number; sec?: number }
+interface Edge { to: number; cost: number; kind: 'board' | 'alight' | 'ride' | 'walk' | 'through'; note?: string; line?: string; dir?: 0 | 1; km?: number; sec?: number }
 
 class Heap {
   private a: [number, number][] = [];
@@ -131,6 +133,32 @@ export function planJourney(net: Network, fromId: string, toId: string, period: 
     add(b, { to: a, cost: w.sec, kind: 'walk', sec: w.sec });
   }
 
+  // Through services: stay on board from line A at aStation onto line B at bStation,
+  // only where the train keeps heading the same way (no reversals).
+  for (const ts of net.through ?? []) {
+    for (const [A, aSt, B, bSt] of [[ts.a, ts.aStation, ts.b, ts.bStation], [ts.b, ts.bStation, ts.a, ts.aStation]] as const) {
+      const la = net.line[A], lb = net.line[B];
+      if (!la || !lb) continue;
+      for (const da of [0, 1] as const) {
+        const pa = la.prof[da];
+        const ia = pa.order.findIndex((i) => la.net.stops[i].station === aSt);
+        if (ia <= 0) continue; // must arrive at aSt from a previous stop
+        const prev = net.station[la.net.stops[pa.order[ia - 1]].station].pos, at = net.station[aSt].pos;
+        for (const db of [0, 1] as const) {
+          const pb = lb.prof[db];
+          const ib = pb.order.findIndex((i) => lb.net.stops[i].station === bSt);
+          if (ib < 0 || ib >= pb.order.length - 1) continue; // must depart bSt to a next stop
+          const nb = net.station[lb.net.stops[pb.order[ib + 1]].station].pos, from = net.station[bSt].pos;
+          const dot = (at[0] - prev[0]) * (nb[0] - from[0]) + (at[1] - prev[1]) * (nb[1] - from[1]);
+          if (dot <= 0) continue;
+          const na = ids.get(`P|${A}|${da}|${ia}`), nbn = ids.get(`P|${B}|${db}|${ib}`);
+          if (na === undefined || nbn === undefined) continue;
+          add(na, { to: nbn, cost: ts.sec, kind: 'through', line: B, dir: db, note: ts.note, sec: ts.sec });
+        }
+      }
+    }
+  }
+
   const start = node(`S|${fromId}`), goal = node(`S|${toId}`);
   const dist = new Float64Array(label.length).fill(Infinity);
   const prev = new Int32Array(label.length).fill(-1);
@@ -172,6 +200,12 @@ export function planJourney(net: Network, fromId: string, toId: string, period: 
       const l = net.line[edge.line!];
       const from = stationOf(v);
       cur = { line: l, dir: edge.dir!, from, to: from, stops: [from], rideSec: 0, waitSec: (l.headway[period] * 60) / 2, km: 0 };
+    } else if (edge.kind === 'through' && cur) {
+      // Same train continues on another line: close this leg, open the next without a wait.
+      legs.push(cur);
+      const l = net.line[edge.line!];
+      const from = stationOf(v);
+      cur = { line: l, dir: edge.dir!, from, to: from, stops: [from], rideSec: edge.sec ?? 0, waitSec: 0, km: 0, through: edge.note };
     } else if (edge.kind === 'walk') {
       walkSec += edge.sec ?? 0;
     } else if (edge.kind === 'ride' && cur) {
@@ -196,9 +230,10 @@ export function planJourney(net: Network, fromId: string, toId: string, period: 
   }
   const km = legs.reduce((a, l) => a + l.km, 0);
   // Real door-to-platform time: walks, expected waits and rides (no preference costs).
-  const totalSec = walkSec + legs.reduce((a, l, i) => a + (i === 0 ? WALK_TO_PLATFORM : TRANSFER_WALK) + l.waitSec + l.rideSec, 0);
+  const totalSec = walkSec + legs.reduce((a, l, i) => a + (l.through ? 0 : i === 0 ? WALK_TO_PLATFORM : TRANSFER_WALK) + l.waitSec + l.rideSec, 0);
   if (!legs.length) return null;
-  return { legs, totalSec, fare, transfers: Math.max(0, legs.length - 1), km, walkSec };
+  const transfers = legs.filter((l, i) => i > 0 && !l.through).length;
+  return { legs, totalSec, fare, transfers, km, walkSec };
 }
 
 // ---------------------------------------------------------------- alternatives
