@@ -3,7 +3,7 @@ import type { RideInfo, RideRequest, RideView } from '../engine/engine';
 import type { Journey } from '../sim/planner';
 import { liveMode } from './realtime';
 import { simSpeed } from './sim';
-import { go } from './ui';
+import { go, route } from './ui';
 
 export const rideRequest = signal<RideRequest | null>(null);
 export const rideView = signal<RideView>('chase');
@@ -45,7 +45,8 @@ export function stopRide(goToStation?: string | null) {
   exitAt.value = null;
   rideInfo.value = null;
   if (speedBefore !== null) { simSpeed.value = speedBefore; speedBefore = null; }
-  if (goToStation) go('station', goToStation);
+  // Show the station page, unless the travel game owns this ride (it continues the mission itself).
+  if (goToStation && route.peek().view !== 'play') go('station', goToStation);
 }
 
 // Boarding, automatic transfers and arrival.

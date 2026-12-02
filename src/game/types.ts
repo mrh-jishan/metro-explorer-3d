@@ -5,6 +5,9 @@
  * (yen, won, US cents, pence).
  */
 
+import type { TrainStyle } from './locations/trains';
+export type { TrainStyle };
+
 export type V2 = [number, number];
 export type V3 = [number, number, number];
 
@@ -60,8 +63,35 @@ export interface InteractableDef {
   emote?: Emote;
 }
 
-/** A rectangular trigger area. Entering it sets the flag `zone:<id>`. */
-export interface ZoneDef { id: string; at: V2; size: V2; label?: string }
+/** A rectangular trigger area. Entering it sets the flag `zone:<id>`; with `to`, it also moves you there. */
+export interface ZoneDef { id: string; at: V2; size: V2; label?: string; to?: { location: string; spawn: string } }
+
+/**
+ * Detailed props built by the engine (see engine/prefabs.ts). Front faces +z
+ * before rotation. Escalators going down cut a hole in the floor; their
+ * steps carry you, and the end of the run can move you to another location.
+ */
+export type PropKind = 'atm' | 'ticketMachine' | 'escalator' | 'booth' | 'egate' | 'kiosk' | 'carousel' | 'stanchions' | 'bench' | 'plant' | 'trolleys' | 'board' | 'trainWindow' | 'trainDisplay' | 'seats' | 'poles';
+export interface PropDef {
+  kind: PropKind;
+  at: V2;
+  rotY?: number;
+  /** Brand / title text (ATM header, booth lamp, kiosk name, board title). */
+  text?: string;
+  sub?: string;
+  color?: number;
+  accent?: number;
+  /** escalator: horizontal run (m), rise (m), direction; carousel/stanchions: length. */
+  length?: number;
+  rise?: number;
+  dir?: 'up' | 'down';
+  width?: number;
+  count?: number;
+  /** escalator: where the end of the run takes you. */
+  to?: { location: string; spawn: string };
+  /** Lines for boards (arrivals screens). */
+  lines?: string[];
+}
 
 /** A walking passer-by: loops through the points. */
 export interface WalkerDef { path: V2[]; speed?: number; shirt?: number }
@@ -90,6 +120,9 @@ export interface LocationDef {
   zones?: ZoneDef[];
   walkers?: WalkerDef[];
   standing?: { at: V2; heading: number; shirt?: number; staff?: boolean; emote?: Emote }[];
+  props?: PropDef[];
+  /** Signage style: colours used by helpers and props. */
+  theme?: { sign: string; signFg: string; accent: string };
 }
 
 // ---------------------------------------------------------------- scripts (machines, conversations)
@@ -222,8 +255,17 @@ export interface GameMission {
   catalogs?: Record<string, Item[]>;
   zones?: Record<string, ZoneTip>;
   phrases: Record<string, { local: string; ro: string; en: string }>;
-  /** Board at a 'train' interactable: ride the real line in ride mode, then continue here. */
-  ride?: { from: string; to: string; label: string; via?: string; arrive: { location: string; spawn: string }; flag: string; operator?: string; line?: string };
+  /**
+   * The ride: board at a 'train' interactable, ride inside the car (and, for
+   * lines on the map, the real train in the 3D city), then continue at `arrive`.
+   * Map rides give from/to (and operator or line); rides outside the map give `stops`.
+   */
+  ride?: {
+    label: string; via?: string; car: TrainStyle; arrive: { location: string; spawn: string }; flag: string;
+    from?: string; to?: string; operator?: string; line?: string;
+    stops?: { name: string; local?: string; min: number; tunnel?: boolean }[];
+    doors?: 'left' | 'right';
+  };
   /** Language for announcements and the player's speech (BCP 47). */
   lang: string;
   xp: number;

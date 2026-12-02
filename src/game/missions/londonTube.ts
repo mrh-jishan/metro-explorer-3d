@@ -164,5 +164,5 @@ export const LONDON_TUBE: GameMission = {
       ],
     },
   },
-  ride: { from: 'king-s-cross-st-pancras', to: 'oxford-circus', label: 'Riding the Victoria line', via: 'Southbound: Euston, Warren Street, Oxford Circus (time-lapse)', arrive: { location: 'oxford-circus', spawn: 'platform' }, flag: 'rode', line: 'victoria' },
+  ride: { car: 'tube', from: 'king-s-cross-st-pancras', to: 'oxford-circus', label: 'Riding the Victoria line', via: 'Southbound: Euston, Warren Street, Oxford Circus (time-lapse)', arrive: { location: 'oxford-circus', spawn: 'platform' }, flag: 'rode', line: 'victoria' },
 };

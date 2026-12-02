@@ -1049,3 +1049,22 @@ button.g-phrase { border: 0; text-align: left; font-family: inherit; cursor: poi
   .g-wallet { bottom: calc(258px + env(safe-area-inset-bottom)); }
   .g-ctrls .g-btn { padding: 11px 12px; }
 }
+/* Game HUD layout: left cluster (quit, place) and right cluster (wallet, sound, phone). */
+.g-top { justify-content: space-between; align-items: center; }
+.g-tl, .g-tr { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.g-tr .g-wallet { position: static; display: flex; gap: 0; background: rgba(255,255,255,.95); border-radius: 12px; box-shadow: var(--shadow); padding: 0 4px; }
+.g-tr .g-wallet span { box-shadow: none; background: none; padding: 9px 8px; border-radius: 0; }
+.g-tr .g-wallet span + span { border-left: 1px solid var(--line); }
+.g-icon { width: 40px; height: 40px; padding: 0 !important; display: grid; place-items: center; font-size: 17px; }
+@media (max-width: 720px) {
+  .g-top { flex-wrap: wrap; row-gap: 6px; }
+  .g-tl { flex: 1; }
+  .g-lbl { display: none; }
+  .g-tr { display: contents; }
+  .g-tr .g-wallet { order: 5; flex: 0 0 auto; margin-left: auto; position: absolute; top: calc(118px + env(safe-area-inset-top)); right: 0; font-size: 12px; }
+  .g-tr .g-wallet span { padding: 7px 7px; }
+  .g-objective { right: 8px; }
+}
+/* Ride bar: bottom centre, clear of the objective card */
+.g-ride-note { top: auto; bottom: calc(20px + env(safe-area-inset-bottom)); flex-wrap: wrap; justify-content: center; max-width: calc(100% - 420px); }
+@media (max-width: 900px) { .g-ride-note { left: 8px; right: 8px; transform: none; max-width: none; bottom: auto; top: calc(160px + env(safe-area-inset-top)); } }

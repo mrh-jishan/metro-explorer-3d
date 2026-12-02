@@ -18,7 +18,7 @@ import { RideHud } from './components/RideHud';
 import { FpsMeter } from './components/FpsMeter';
 import { riding } from './state/ride';
 import { lazy, Suspense } from 'preact/compat';
-import { gameRiding } from './game/state';
+import { gameRiding, gameRideView } from './game/state';
 
 // The game (and its physics engine) loads only when you open it.
 const GameView = lazy(() => import('./game/ui/GameView').then((m) => ({ default: m.GameView })));
@@ -63,7 +63,7 @@ export function App() {
       {cityLoading.value && <div class="loading"><span class="spinner" />Loading {availableCities.find((c) => c.id === r.city)?.name ?? 'city'}…</div>}
       {cityError.value && <div class="loading error">{cityError.value}</div>}
 
-      {pack && base.view === 'play' && gameRiding.value && <RideHud />}
+      {pack && base.view === 'play' && gameRiding.value && gameRideView.value === 'outside' && <RideHud />}
       {pack && base.view !== 'play' && (
         <>
           {base.view === 'home' && <Home />}

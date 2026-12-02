@@ -98,7 +98,7 @@ export const TOKYO_ARRIVAL: GameMission = {
       ],
     },
   ],
-  ride: { from: 'haneda-airport-terminal-3', to: 'shinjuku', label: 'Riding to Shinjuku', via: 'Keikyu to Shinagawa, then the Yamanote Line (time-lapse)', arrive: { location: 'shinjuku', spawn: 'platform' }, flag: 'rode', operator: 'keikyu' },
+  ride: { car: 'jp-commuter', from: 'haneda-airport-terminal-3', to: 'shinjuku', label: 'Riding to Shinjuku', via: 'Keikyu to Shinagawa, then the Yamanote Line (time-lapse)', arrive: { location: 'shinjuku', spawn: 'platform' }, flag: 'rode', operator: 'keikyu' },
   phrases: JA_PHRASES,
   catalogs: {
     food: [

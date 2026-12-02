@@ -45,6 +45,8 @@ export interface Engine {
   zoomBy(f: number): void;
   /** Stop rendering while another full-screen view (the travel game) is shown. */
   setPaused(p: boolean): void;
+  /** Keep simulating (and riding) but don't draw: the game shows the inside of the train. */
+  setHeadless(h: boolean): void;
   /** Ground area on screen (world units): centre and radius. Used to stream only visible lines. */
   viewArea(): { x: number; z: number; r: number };
   /** Board a train (or the next train at a station); null leaves ride mode. */
@@ -254,6 +256,7 @@ export function createEngine(container: HTMLElement, labelLayer: HTMLElement, ho
   let raf = 0;
   let frameNo = 0;
   let paused = false;
+  let headless = false;
   function frame() {
     raf = requestAnimationFrame(frame);
     // Paused (the travel game is on screen): no simulation, no rendering.
@@ -342,7 +345,7 @@ export function createEngine(container: HTMLElement, labelLayer: HTMLElement, ho
     const tunnelView = rideCam && lastUnder && rider.view !== 'aerial';
     scene.fog = rideCam ? (tunnelView ? tunnelFog : rideFog) : null;
     scene.background = tunnelView ? tunnelColor : rideCam ? skyColor : groundColor;
-    renderer.render(scene, rideCam ? rider.camera : camera);
+    if (!headless) renderer.render(scene, rideCam ? rider.camera : camera);
     stats.frames++;
     stats.work += performance.now() - workStart;
     const sinceMs = performance.now() - stats.since;
@@ -471,6 +474,7 @@ export function createEngine(container: HTMLElement, labelLayer: HTMLElement, ho
     },
     setRideView(v) { rider.view = v; rider.yaw = rider.pitch = 0; },
     setPaused(p) { paused = p; },
+    setHeadless(h) { headless = h; },
     viewArea() {
       if (rider.active && rider.following) {
         // Riding: a few km around the train (the camera never sees much further).

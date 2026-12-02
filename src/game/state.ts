@@ -128,5 +128,7 @@ export function say(text: string, tone: 'good' | 'bad' | 'info' = 'info') { toas
 export const quiz = signal<string | null>(null);
 export const phoneOpen = signal(false);
 export const gameRiding = signal(false);
+/** While riding: inside the train (the game) or outside (the 3D map ride). */
+export const gameRideView = signal<'inside' | 'outside'>('inside');
 export const muted = signal((() => { try { return localStorage.getItem('mx-mute') === '1'; } catch { return false; } })());
 effect(() => { try { localStorage.setItem('mx-mute', muted.value ? '1' : '0'); } catch { /* private mode */ } });

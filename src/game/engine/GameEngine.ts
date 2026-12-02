@@ -3,6 +3,7 @@ import type RAPIER_NS from '@dimforge/rapier3d-compat';
 import type { BoxDef, Emote, InteractableDef, LocationDef, SignDef, ZoneDef } from '../types';
 import { Input } from './input';
 import { makePerson, type Person } from './character';
+import { buildProp, type Built, type Conveyor } from './prefabs';
 
 /**
  * The travel game's 3D engine: one location at a time at metre scale, a
@@ -50,6 +51,14 @@ export class GameEngine {
   private boxColliders: (RAPIER_NS.Collider | null)[] = [];
   private walkers: { p: Person; path: [number, number][]; i: number; t: number; speed: number }[] = [];
   private idlers: { p: Person; emote?: Emote; next: number }[] = [];
+  private conveyors: Conveyor[] = [];
+  private propUpdates: ((dt: number) => void)[] = [];
+  private extraZones: ZoneDef[] = [];
+  private handles: NonNullable<Built['handle']>[] = [];
+  /** Live train controls (window scenery, door displays) of the current location. */
+  trainControls(v: { speed?: number; tunnel?: boolean; lines?: string[] }) {
+    for (const h of this.handles) h.set(h.kind === 'display' ? { lines: v.lines } : { speed: v.speed, tunnel: v.tunnel });
+  }
   private marker = new THREE.Group();
   private markerTarget: THREE.Vector3 | null = null;
   private heading = 0;
@@ -133,12 +142,42 @@ export class GameEngine {
 
     const [W, D] = loc.size;
     const H = loc.ceiling ?? 6;
-    // Floor
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, D), new THREE.MeshLambertMaterial({ color: loc.floor }));
+    // Props first: escalators going down cut holes in the floor.
+    const props: Built[] = (loc.props ?? []).map((p) => buildProp(p));
+    const holes = props.flatMap((p) => p.holes);
+    // Floor (with holes) and its physics: strips between hole edges along x.
+    const shape = new THREE.Shape([new THREE.Vector2(-W / 2, -D / 2), new THREE.Vector2(W / 2, -D / 2), new THREE.Vector2(W / 2, D / 2), new THREE.Vector2(-W / 2, D / 2)]);
+    for (const h of holes) shape.holes.push(new THREE.Path([new THREE.Vector2(h.x - h.w / 2, -(h.z - h.d / 2)), new THREE.Vector2(h.x - h.w / 2, -(h.z + h.d / 2)), new THREE.Vector2(h.x + h.w / 2, -(h.z + h.d / 2)), new THREE.Vector2(h.x + h.w / 2, -(h.z - h.d / 2))]));
+    const floor = new THREE.Mesh(new THREE.ShapeGeometry(shape), new THREE.MeshLambertMaterial({ color: loc.floor }));
     floor.rotation.x = -Math.PI / 2;
     floor.receiveShadow = true;
     this.level.add(floor);
-    this.world.createCollider(R.ColliderDesc.cuboid(W / 2, 0.1, D / 2).setTranslation(0, -0.1, 0));
+    const xs = [...new Set([-W / 2, W / 2, ...holes.flatMap((h) => [h.x - h.w / 2, h.x + h.w / 2])])].sort((a, b) => a - b);
+    for (let i = 0; i < xs.length - 1; i++) {
+      const x0 = xs[i], x1 = xs[i + 1], xm = (x0 + x1) / 2;
+      if (x1 - x0 < 1e-3) continue;
+      const cuts = holes.filter((h) => xm > h.x - h.w / 2 && xm < h.x + h.w / 2).map((h) => [h.z - h.d / 2, h.z + h.d / 2]).sort((a, b) => a[0] - b[0]);
+      let z = -D / 2;
+      for (const [a, b] of [...cuts, [D / 2, D / 2]]) {
+        if (a - z > 1e-3) this.world.createCollider(R.ColliderDesc.cuboid((x1 - x0) / 2, 0.1, (a - z) / 2).setTranslation(xm, -0.1, (z + a) / 2));
+        z = Math.max(z, b);
+      }
+    }
+    this.conveyors = props.flatMap((p) => p.conveyors);
+    this.propUpdates = props.filter((p) => p.update).map((p) => p.update!);
+    this.extraZones = props.flatMap((p) => p.zones);
+    this.handles = props.filter((p) => p.handle).map((p) => p.handle!);
+    for (const p of props) {
+      this.level.add(p.group);
+      for (const sd of p.solids) {
+        const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), sd.rotY);
+        this.world.createCollider(R.ColliderDesc.cuboid(sd.size.x / 2, sd.size.y / 2, sd.size.z / 2).setTranslation(sd.center.x, sd.center.y, sd.center.z).setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }));
+      }
+      for (const rp of p.ramps) {
+        const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(rp.pitch, rp.rotY, 0, 'YXZ'));
+        this.world.createCollider(R.ColliderDesc.cuboid(rp.size.x / 2, rp.size.y / 2, rp.size.z / 2).setTranslation(rp.center.x, rp.center.y, rp.center.z).setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }));
+      }
+    }
     // Perimeter walls (the edges of the location) and a ceiling indoors.
     const wallMat = new THREE.MeshLambertMaterial({ color: loc.wall });
     for (const [x, z, w, d] of [[0, -D / 2, W, 0.3], [0, D / 2, W, 0.3], [-W / 2, 0, 0.3, D], [W / 2, 0, 0.3, D]] as const) {
@@ -191,7 +230,9 @@ export class GameEngine {
     this.collider = this.world.createCollider(R.ColliderDesc.capsule(HALF, RADIUS), this.body);
     this.controller = this.world.createCharacterController(0.02);
     this.controller.enableAutostep(0.35, 0.25, true);
-    this.controller.enableSnapToGround(0.4);
+    this.controller.enableSnapToGround(0.5);
+    this.controller.setMaxSlopeClimbAngle((40 * Math.PI) / 180);
+    this.controller.setMinSlopeSlideAngle((50 * Math.PI) / 180);
     this.controller.setSlideEnabled(true);
     this.heading = sp.heading;
     this.input.yaw = sp.heading; // camera behind the player
@@ -305,7 +346,15 @@ export class GameEngine {
       this.heading += d * Math.min(1, dt * 12);
     }
     const vx = want ? (mvx / Math.hypot(mvx, mvz)) * this.speed : 0, vz = want ? (mvz / Math.hypot(mvx, mvz)) * this.speed : 0;
-    const desired = { x: vx * dt, y: -9.81 * dt * 0.5, z: vz * dt };
+    // Escalator steps carry you along.
+    let cx = 0, cz = 0;
+    const bp = this.body.translation();
+    for (const c of this.conveyors) {
+      const dx = bp.x - c.x, dz = bp.z - c.z;
+      const lx = dx * Math.cos(c.rotY) - dz * Math.sin(c.rotY), lz = dx * Math.sin(c.rotY) + dz * Math.cos(c.rotY);
+      if (Math.abs(lx) < c.halfW && Math.abs(lz) < c.halfL) { cx += c.vx; cz += c.vz; }
+    }
+    const desired = { x: (vx + cx) * dt, y: -9.81 * dt * 0.6, z: (vz + cz) * dt };
     this.controller.computeColliderMovement(this.collider, desired);
     const mv = this.controller.computedMovement();
     const p = this.body.translation();
@@ -345,8 +394,10 @@ export class GameEngine {
     if (best !== this.near) { this.near = best; this.hooks.onPrompt(best); }
     if (this.input.consumeUse() && this.near) this.hooks.onUse(this.near);
 
+    // Props animate (escalator steps, carousels).
+    for (const u of this.propUpdates) u(dt);
     // Zones
-    for (const z of this.loc!.zones ?? []) {
+    for (const z of [...(this.loc!.zones ?? []), ...this.extraZones]) {
       const inZ = Math.abs(np.x - z.at[0]) < z.size[0] / 2 && Math.abs(np.z - z.at[1]) < z.size[1] / 2;
       // Side: across the zone's long axis (a walkway along x reports north/south).
       const side = z.size[0] > z.size[1] ? Math.sign(np.z - z.at[1]) : Math.sign(np.x - z.at[0]);

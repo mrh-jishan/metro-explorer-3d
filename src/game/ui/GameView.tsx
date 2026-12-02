@@ -4,11 +4,12 @@ import { GameEngine } from '../engine/GameEngine';
 import { GameAudio } from '../engine/audio';
 import type { GameMission, InteractableDef, LocationDef, ZoneDef } from '../types';
 import { GAME_MISSIONS, findMission, missionsFor } from '../missions';
-import { check, flags, fx, gameRiding, money, muted, newGame, panel, phoneOpen, prompt, quiz, resumeGame, run, save, savedRun, say, setFlag, toast, update } from '../state';
+import { check, flags, fx, gameRideView, gameRiding, money, muted, newGame, panel, phoneOpen, prompt, quiz, resumeGame, run, save, savedRun, say, setFlag, toast, update } from '../state';
 import { QuizPanel, ScriptPanel, ShelfPanel } from './Panels';
 import { availableCities, network } from '../../state/city';
 import { planOptions } from '../../sim/planner';
-import { rideRequest, startJourney, stopRide } from '../../state/ride';
+import { rideInfo, rideRequest, startJourney, stopRide } from '../../state/ride';
+import { trainCar } from '../locations/trains';
 import { goSimulated, period, simSpeed } from '../../state/sim';
 import { baseRoute, go } from '../../state/ui';
 import { completeMission, progress } from '../../state/progress';
@@ -33,6 +34,8 @@ function Mission({ mission: M }: { mission: GameMission }) {
   const objective = M.objectives.find((o) => !flags.value.has(o.flag)) ?? null;
   // The engine is created once; its hooks call the latest handlers through this ref.
   const handlers = useRef({ use: (_: InteractableDef) => {}, zone: (_z: ZoneDef, _s: number) => {} });
+  const scripted = useRef<{ i: number; t: number; dwell: number } | null>(null);
+  const lastAnnounced = useRef('');
 
   // ---------------------------------------------------------------- engine and sound
   useEffect(() => {
@@ -111,21 +114,63 @@ function Mission({ mission: M }: { mission: GameMission }) {
     fx.sfx('chime');
   });
 
-  // Pause the 3D world while riding; no walking while a screen is open.
+  // Pause the game world while the outside (map) view is shown; no walking while a screen is open.
   useSignalEffect(() => {
-    eng.current?.setPaused(gameRiding.value);
+    eng.current?.setPaused(gameRiding.value && gameRideView.value === 'outside');
     eng.current?.setInputEnabled(!panel.value && !quiz.value && !phoneOpen.value);
   });
 
-  // The ride ends (arrived, or the player left it): continue at the destination.
+  // A map ride ends (arrived, or the player left it): continue at the destination.
   useSignalEffect(() => {
-    if (gameRiding.value && !rideRequest.value && M.ride) {
-      gameRiding.value = false;
-      setFlag(M.ride.flag);
-      say('You\'ve arrived. Follow the signs to the exit.', 'good');
-      enter(M.ride.arrive.location, M.ride.arrive.spawn);
-    }
+    if (gameRiding.value && !rideRequest.value && M.ride?.from && !scripted.current) finishRide();
   });
+
+  // Inside the train: windows, door displays and announcements follow the ride.
+  useEffect(() => {
+    const h = setInterval(() => {
+      const R = M.ride, e = eng.current;
+      if (!gameRiding.peek() || !R || !e) return;
+      const dt = 0.2;
+      let speed = 0, tunnel = false, next = '', nextLocal = '', at = false;
+      const sc = scripted.current;
+      if (sc && R.stops) {
+        const seg = R.stops[sc.i + 1];
+        if (!seg) { finishRide(); return; }
+        if (sc.dwell > 0) { sc.dwell -= dt; at = true; next = R.stops[sc.i].name; nextLocal = R.stops[sc.i].local ?? ''; }
+        else {
+          const T = Math.max(8, (seg.min * 60) / 30); // time-lapse
+          sc.t += dt;
+          const p = sc.t / T;
+          const vmax = R.car.includes('express') || R.car === 'hex' ? 30 : 18;
+          speed = vmax * Math.max(0, Math.min(1, p / 0.2, (1 - p) / 0.2));
+          tunnel = !!seg.tunnel;
+          next = seg.name; nextLocal = seg.local ?? '';
+          if (p >= 1) { sc.i++; sc.t = 0; sc.dwell = sc.i >= R.stops.length - 1 ? 0.5 : 2.5; fx.sfx('chime'); }
+        }
+      } else {
+        const info = rideInfo.peek(), net = network.peek();
+        if (info && net) {
+          speed = (info.speedKmh / 3.6) * 1.5;
+          tunnel = info.underground;
+          const id = info.atStation ?? info.next?.station;
+          const st = id ? net.station[id] : undefined;
+          at = !!info.atStation;
+          next = st?.name ?? ''; nextLocal = st?.nameLocal && st.nameLocal !== st.name ? st.nameLocal : '';
+        }
+      }
+      const pre = M.lang.startsWith('ja') ? ['次は', 'ただいま'] : M.lang.startsWith('ko') ? ['다음 역', '이번 역'] : ['Next stop', 'This is'];
+      const side = R.doors ? (M.lang.startsWith('ja') ? `${R.doors === 'left' ? '左' : '右'}側のドアが開きます · Doors open on the ${R.doors}` : `Doors open on the ${R.doors}`) : '';
+      e.trainControls({ speed, tunnel, lines: [`${R.label}${side ? ' · ' + side : ''}`, `${at ? pre[1] : pre[0]}: ${next}`, ...(nextLocal ? [`${at ? pre[1] : pre[0]} ${nextLocal}`] : [])] });
+      // Announce each new next station once.
+      const key = `${at}:${next}`;
+      if (next && key !== lastAnnounced.current && !at) {
+        lastAnnounced.current = key;
+        const text = M.lang.startsWith('ja') && nextLocal ? `次は、${nextLocal}。${nextLocal}です。` : M.lang.startsWith('ko') && nextLocal ? `이번 역은 ${nextLocal}입니다.` : M.lang === 'en-GB' ? `The next station is ${next}.` : `The next stop is ${next}.`;
+        fx.speak(text, M.lang.startsWith('ja') || M.lang.startsWith('ko') ? (nextLocal ? M.lang : 'en-US') : M.lang);
+      }
+    }, 200);
+    return () => clearInterval(h);
+  }, []);
 
   // ---------------------------------------------------------------- interactions
   function use(it: InteractableDef) {
@@ -178,24 +223,40 @@ function Mission({ mission: M }: { mission: GameMission }) {
   function board() {
     const R = M.ride;
     if (!R) return;
-    const net = network.peek();
-    const opts = net ? planOptions(net, R.from, R.to, period.peek(), false) : [];
     setFlag('ride-start');
-    if (!opts.length) {
-      // No journey right now (e.g. at night): continue at the destination.
-      setFlag(R.flag);
-      enter(R.arrive.location, R.arrive.spawn);
-      return;
+    const car = trainCar(R.car);
+    lastAnnounced.current = '';
+    if (R.stops) {
+      // A ride outside the map (airport lines): a timed stop list drives the car.
+      scripted.current = { i: 0, t: 0, dwell: 2 };
+    } else {
+      const net = network.peek();
+      const opts = net && R.from && R.to ? planOptions(net, R.from, R.to, period.peek(), false) : [];
+      if (!opts.length) { finishRide(); return; } // no service right now (e.g. at night)
+      goSimulated();
+      const pick = opts.find((o) => (!R.operator || o.journey.legs[0]?.line.operator === R.operator) && (!R.line || o.journey.legs[0]?.line.id === R.line)) ?? opts[0];
+      startJourney(pick.journey);
+      simSpeed.value = 30; // time-lapse
     }
-    goSimulated();
+    gameRideView.value = 'inside';
     gameRiding.value = true;
-    const pick = opts.find((o) => (!R.operator || o.journey.legs[0]?.line.operator === R.operator) && (!R.line || o.journey.legs[0]?.line.id === R.line)) ?? opts[0];
-    startJourney(pick.journey);
-    simSpeed.value = 30; // time-lapse
+    fx.sfx('chime');
+    void eng.current?.load(car, 'door');
+  }
+
+  function finishRide() {
+    const R = M.ride!;
+    scripted.current = null;
+    gameRiding.value = false;
+    gameRideView.value = 'inside';
+    setFlag(R.flag);
+    say('You\'ve arrived. Mind your step as you get off.', 'good');
+    enter(R.arrive.location, R.arrive.spawn);
   }
 
   function zone(z: ZoneDef, side: number) {
     setFlag(`zone:${z.id}`);
+    if (z.to) { enter(z.to.location, z.to.spawn); return; }
     const t = M.zones?.[z.id];
     if (!t || !check(t.when)) return;
     const once = `tip:${z.id}`;
@@ -214,20 +275,30 @@ function Mission({ mission: M }: { mission: GameMission }) {
   const s = save.value;
   const curQuiz = quiz.value ? M.etiquette.find((c) => c.id === quiz.value) : null;
   const riding = gameRiding.value;
+  const outside = riding && gameRideView.value === 'outside';
   const script = panel.value?.kind === 'script' ? M.scripts[panel.value.id] : null;
   const shelf = panel.value?.kind === 'shelf' ? M.catalogs?.[panel.value.id] : null;
 
   return (
-    <div class={`game${riding ? ' riding' : ''}`}>
+    <div class={`game${outside ? ' riding' : ''}`}>
       <div class="game-canvas" ref={host} />
 
-      {!riding && started && s && (
+      {!outside && started && s && (
         <>
           <div class="g-top">
-            <button class="g-btn" onClick={() => { if (confirm('Leave the mission? Your progress is saved.')) go('play'); }}>✕ Quit</button>
-            <div class="g-loc"><b>{loc?.name}</b>{loc?.nameLocal && <span class="jp">{loc.nameLocal}</span>}</div>
-            <button class="g-btn" aria-label={muted.value ? 'Turn sound on' : 'Turn sound off'} onClick={() => { muted.value = !muted.value; audio.current?.unlock(); }}>{muted.value ? '🔇' : '🔊'}</button>
-            <button class="g-btn" onClick={() => (phoneOpen.value = true)}>📱 Phone</button>
+            <div class="g-tl">
+              <button class="g-btn" aria-label="Quit the mission" onClick={() => { if (confirm('Leave the mission? Your progress is saved.')) go('play'); }}>✕<span class="g-lbl"> Quit</span></button>
+              <div class="g-loc"><b>{loc?.name}</b>{loc?.nameLocal && <span class="jp">{loc.nameLocal}</span>}</div>
+            </div>
+            <div class="g-tr">
+              <div class="g-wallet" aria-label="Wallet">
+                <span title="Cash">💵 {money(s.wallet.cash)}</span>
+                {s.wallet.ic.owned && <span title={`${s.wallet.ic.name} balance`}>💳 {money(s.wallet.ic.balance)}</span>}
+                <span title="Manners points">🙇 {s.manners}</span>
+              </div>
+              <button class="g-btn g-icon" aria-label={muted.value ? 'Turn sound on' : 'Turn sound off'} title={muted.value ? 'Sound off' : 'Sound on'} onClick={() => { muted.value = !muted.value; audio.current?.unlock(); }}>{muted.value ? '🔇' : '🔊'}</button>
+              <button class="g-btn g-icon" aria-label="Phone: wallet, phrasebook, mission" title="Phone" onClick={() => (phoneOpen.value = true)}>📱</button>
+            </div>
           </div>
           {objective && (
             <div class="g-objective">
@@ -236,11 +307,6 @@ function Mission({ mission: M }: { mission: GameMission }) {
               {objective.hint && <span>{objective.hint}</span>}
             </div>
           )}
-          <div class="g-wallet">
-            <span title="Cash">💵 {money(s.wallet.cash)}</span>
-            {s.wallet.ic.owned && <span title={`${s.wallet.ic.name} balance`}>💳 {money(s.wallet.ic.balance)}</span>}
-            <span title="Manners">🙇 {s.manners}</span>
-          </div>
           <Minimap eng={eng} loc={loc} />
           <Joystick eng={eng} />
           <Controls eng={eng} />
@@ -251,7 +317,8 @@ function Mission({ mission: M }: { mission: GameMission }) {
       {riding && M.ride && (
         <div class="g-ride-note">
           <b>{M.ride.label}</b>{M.ride.via && <span>{M.ride.via}</span>}
-          <button class="g-btn" onClick={() => stopRide()}>Skip ahead</button>
+          {M.ride.from && <button class="g-btn" onClick={() => (gameRideView.value = outside ? 'inside' : 'outside')}>{outside ? '🚃 Back inside' : '🏙️ View outside'}</button>}
+          <button class="g-btn" onClick={() => (scripted.current ? finishRide() : stopRide())}>Skip ahead ⏭</button>
         </div>
       )}
 
