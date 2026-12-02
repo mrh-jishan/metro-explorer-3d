@@ -159,6 +159,8 @@ export interface CityPack {
   realBuildings?: { url: string; code: string; name: string; bbox: [number, number, number, number] }[];
   /** When runtime networks (e.g. buses) were fetched. */
   extraFetchedAt?: string;
+  /** Real footprints streamed from /api/buildings (cities without PLATEAU): NYC Open Data or OSM. */
+  footprints?: { source: 'nyc' | 'osm'; estimateHeightM: number };
   /** Map camera start. */
   home: { center: LatLon; zoom: number };
 }

@@ -18,6 +18,7 @@ const pack: CityPack = {
   missions: MISSIONS,
   costs: COSTS,
   throughServices: THROUGH_SERVICES,
+  footprints: { source: 'osm', estimateHeightM: 14 },
   home: { center: [37.5547, 126.9707], zoom: 1 },
 };
 

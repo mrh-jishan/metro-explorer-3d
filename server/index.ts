@@ -16,6 +16,7 @@ import { BusNetwork } from './odpt/bus.ts';
 import { geocode } from './geocode.ts';
 import { MtaCity } from './mta.ts';
 import { TflCity } from './tfl.ts';
+import { buildingTile } from './buildings.ts';
 
 const cities = new Map<string, OdptCity>();
 const mtaCities = new Map<string, MtaCity>();
@@ -78,6 +79,15 @@ function serveStatic(path: string, res: ServerResponse) {
 const server = createServer(async (req, res) => {
   currentReq = req;
   const url = new URL(req.url ?? '/', 'http://localhost');
+  const bt = url.pathname.match(/^\/api\/buildings\/(nyc|osm)\/(\d{1,6})\/(\d{1,6})$/);
+  if (bt) {
+    try {
+      const raw = await buildingTile(bt[1] as 'nyc' | 'osm', Number(bt[2]), Number(bt[3]));
+      const gz = raw.length > 2048 && /\bgzip\b/.test(String(req.headers['accept-encoding'] ?? ''));
+      res.writeHead(200, { 'content-type': 'application/octet-stream', 'cache-control': 'public, max-age=604800', ...(gz ? { 'content-encoding': 'gzip', vary: 'accept-encoding' } : {}) });
+      return void res.end(gz ? gzipSync(raw) : raw);
+    } catch (e) { return json(res, 502, { error: (e as Error).message }); }
+  }
   const m = url.pathname.match(/^\/api\/rt\/([a-z-]+)\/([a-z]+)(?:\/([^/]+))?\/?$/);
   if (!m) {
     if (url.pathname.startsWith('/api/')) return json(res, 404, { error: 'not found' });

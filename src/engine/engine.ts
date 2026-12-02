@@ -11,6 +11,7 @@ import { buildTraffic, type TrafficLayer } from './layers/traffic';
 import { buildDestinations, type DestinationLayer } from './layers/destinations';
 import { buildLabels, type Pick } from './layers/labels';
 import { RealBuildings } from './layers/realBuildings';
+import { FootprintBuildings } from './layers/footprintBuildings';
 import { HeightField } from './heightfield';
 import { M, disposeTree } from './util';
 import { makeProjection } from '../core/projection';
@@ -116,7 +117,7 @@ export function createEngine(container: HTMLElement, labelLayer: HTMLElement, ho
   let traffic: TrafficLayer | null = null;
   let dests: DestinationLayer | null = null;
   let buildings: THREE.Group | null = null;
-  let realBuildings: RealBuildings | null = null;
+  let realBuildings: RealBuildings | FootprintBuildings | null = null;
   let realOn = false;
   let realSwitchT = 0;
   let procHeights: HeightField | null = null;
@@ -321,7 +322,8 @@ export function createEngine(container: HTMLElement, labelLayer: HTMLElement, ho
     setCity(pack, network, opts) {
       if (cityRoot) { scene.remove(cityRoot); disposeTree(cityRoot); }
       realBuildings?.dispose();
-      realBuildings = pack.realBuildings?.length ? new RealBuildings(pack.network.center, pack.realBuildings) : null;
+      realBuildings = pack.realBuildings?.length ? new RealBuildings(pack.network.center, pack.realBuildings)
+        : pack.footprints ? new FootprintBuildings(pack.footprints.source, pack.network.center, pack.footprints.estimateHeightM) : null;
       labels?.dispose();
       net = network;
       packCenter = pack.network.center;
