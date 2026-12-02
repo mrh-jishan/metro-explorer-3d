@@ -21,7 +21,11 @@ export type InteractKind = 'machine' | 'gate' | 'shelf' | 'counter' | 'npc' | 'd
 
 /** Gate behaviour: what you tap and what it costs. */
 export interface GateDef {
-  pay: 'ic' | 'contactless';
+  /** ic: tap a transit card · contactless: tap a bank card · ticket: insert a paper ticket (needs `needs`). */
+  pay: 'ic' | 'contactless' | 'ticket';
+  /** ticket gates: the flag that means you hold a valid ticket, and the message if not. */
+  needs?: string;
+  missing?: string;
   dir: 'in' | 'out';
   /** Fare charged here (out gates, or flat fares charged on entry). */
   fare?: number;

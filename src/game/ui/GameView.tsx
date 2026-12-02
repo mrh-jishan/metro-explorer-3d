@@ -52,7 +52,7 @@ function Mission({ mission: M }: { mission: GameMission }) {
     fx.sfx = (x) => a.sfx(x);
     fx.speak = (t, l) => a.speak(t, l || M.lang);
     // ?debug in the URL exposes the engine for automated tests.
-    if (new URLSearchParams(location.search).has('debug')) (window as unknown as { __game: GameEngine }).__game = e;
+    if (new URLSearchParams(location.search).has('debug')) Object.assign(window, { __game: e, __mission: M, __save: () => save.value });
     return () => {
       e.dispose(); a.dispose(); eng.current = null; audio.current = null;
       fx.emote = () => {}; fx.sfx = () => {}; fx.speak = () => {};
@@ -148,10 +148,13 @@ function Mission({ mission: M }: { mission: GameMission }) {
     const s = save.value!;
     const fail = (t: string) => { fx.sfx('fail'); say(`Beep! ${t}`, 'bad'); };
     let msg = '';
-    if (g.pay === 'ic') {
+    if (g.pay === 'ticket') {
+      if (!check(g.needs)) return fail(g.missing ?? 'You need a ticket for this gate.');
+      msg = 'Ticket accepted. Take your tickets back from the top of the gate.';
+    } else if (g.pay === 'ic') {
       if (!s.wallet.ic.owned) return fail('The gate stays shut: you need a ticket or a transit card.');
       const need = g.fare ?? g.min ?? 0;
-      if (s.wallet.ic.balance < need) return fail(g.dir === 'out' ? 'Not enough on your card. Use the fare adjustment machine to top up.' : 'Your balance is too low. Charge your card at a machine.');
+      if (s.wallet.ic.balance < need) return fail(g.dir === 'out' ? `Not enough on your card (fare ${money(need)}, balance ${money(s.wallet.ic.balance)}). Charge it at the fare adjustment machine beside the gates.` : 'Your balance is too low. Charge your card at a machine.');
       if (g.fare) run([{ pay: { amount: g.fare, from: 'ic' } }]);
       msg = g.fare ? `Fare ${money(g.fare)} · balance ${money(save.value!.wallet.ic.balance)}` : `Balance ${money(s.wallet.ic.balance)}. The fare is taken when you tap out.`;
     } else {
@@ -168,7 +171,7 @@ function Mission({ mission: M }: { mission: GameMission }) {
     }
     fx.sfx('ok');
     setFlag(g.flag);
-    say(`${g.pay === 'ic' ? 'Piko!' : 'Beep, GO.'} ${msg}`, 'good');
+    say(`${g.pay === 'contactless' ? 'Beep, GO.' : g.pay === 'ic' ? 'Piko!' : 'Whirr, click.'} ${msg}`, 'good');
     eng.current?.openGate(it);
   }
 

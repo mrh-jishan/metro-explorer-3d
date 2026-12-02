@@ -50,7 +50,7 @@ export const TOKYO_ARRIVAL: GameMission = {
     { id: 'p1', location: 'haneda', target: 'platform1', flag: 'zone:platform1', text: 'Find Platform 1 for Shinagawa', hint: 'Platform 1 is for Shinagawa and Yokohama (品川・横浜方面).' },
     { id: 'queue', location: 'haneda', target: 'queue', flag: 'zone:queue', text: 'Line up at the green queue markings', hint: 'People wait in lines beside each door, leaving the middle clear for passengers getting off.' },
     { id: 'ride', location: 'haneda', target: 'board', flag: 'rode', text: 'Board the train and ride to Shinjuku', hint: 'Keikyu to Shinagawa, then the JR Yamanote Line to Shinjuku. Your IC card covers both.' },
-    { id: 'out', location: 'shinjuku', target: 'gate-a', flag: 'gate-out', text: 'Tap out at the exit gates', hint: 'The fare is taken when you tap out.' },
+    { id: 'out', location: 'shinjuku', target: 'gate-a', flag: 'gate-out', text: 'Tap out at the exit gates', hint: 'The fare is taken when you tap out. Short on balance? Use the yellow fare adjustment machine (精算機) beside the gates.' },
     { id: 'east', location: 'shinjuku', target: 'exit-east', flag: 'zone:exit-east', text: 'Find the East Exit (東口)', hint: 'Shinjuku has over 200 exits. Follow the yellow signs: 東口 means East Exit.' },
     { id: 'shop', location: 'street', target: 'konbini', flag: 'in-konbini', text: 'Go into the convenience store', hint: 'Convenience stores (konbini) are everywhere: food, drinks, ATMs, even bills.' },
     { id: 'buy', location: 'konbini', target: 'counter', flag: 'bought', text: 'Buy lunch: pick food and a drink, then pay at the register', hint: 'Browse the shelves first, then go to the register.' },
@@ -140,6 +140,16 @@ export const TOKYO_ARRIVAL: GameMission = {
           { t: 'I have no cash yet', sub: 'The ATM is in the arrivals hall', show: '!cash>=1000', effects: [{ say: 'Ticket machines take cash only. Get yen from the ATM in the arrivals hall first.', tone: 'bad' }], next: null },
         ] },
         { id: 'charge', title: 'Charge', text: 'Cash: {cash} · IC: {ic}', options: [1000, 2000, 3000].map((a) => ({ t: `¥${a.toLocaleString('en-US')}`, enable: `cash>=${a}`, effects: [{ cash: -a, ic: { add: a }, sfx: 'coin' as const, say: 'Charged. Balance {ic}.', tone: 'good' as const }], next: null })) },
+      ],
+    },
+    adjust: {
+      id: 'adjust', title: 'Fare adjustment machine', sub: '精算機 · のりこし精算', tone: 'kiosk', start: 'card',
+      screens: [
+        { id: 'card', title: 'Insert your IC card', text: 'Short on fare? Charge your card here, then tap out. Balance: {ic}. Fare to here: about ¥540.', options: [
+          { t: 'Charge ¥1,000', enable: 'cash>=1000', effects: [{ cash: -1000, ic: { add: 1000 }, sfx: 'coin', say: 'Charged. Balance {ic}. Now tap out at the gates.', tone: 'good' }], next: null },
+          { t: 'Charge ¥2,000', enable: 'cash>=2000', effects: [{ cash: -2000, ic: { add: 2000 }, sfx: 'coin', say: 'Charged. Balance {ic}. Now tap out at the gates.', tone: 'good' }], next: null },
+          { t: 'Cancel', next: null },
+        ] },
       ],
     },
     exchange: {

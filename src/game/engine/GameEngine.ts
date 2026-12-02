@@ -348,7 +348,9 @@ export class GameEngine {
     // Zones
     for (const z of this.loc!.zones ?? []) {
       const inZ = Math.abs(np.x - z.at[0]) < z.size[0] / 2 && Math.abs(np.z - z.at[1]) < z.size[1] / 2;
-      if (inZ && !this.inside.has(z.id)) { this.inside.add(z.id); this.hooks.onZone(z, Math.sign(np.x - z.at[0])); }
+      // Side: across the zone's long axis (a walkway along x reports north/south).
+      const side = z.size[0] > z.size[1] ? Math.sign(np.z - z.at[1]) : Math.sign(np.x - z.at[0]);
+      if (inZ && !this.inside.has(z.id)) { this.inside.add(z.id); this.hooks.onZone(z, side); }
       else if (!inZ) this.inside.delete(z.id);
     }
 
@@ -361,11 +363,21 @@ export class GameEngine {
     // Third-person camera: behind and above, pulled in when a wall is in the way.
     const head = new THREE.Vector3(np.x, np.y + 0.55, np.z);
     const dist = 4.2;
-    const dir = new THREE.Vector3(Math.sin(yaw) * Math.cos(this.input.pitch), Math.sin(this.input.pitch), Math.cos(yaw) * Math.cos(this.input.pitch));
-    this.ray.set(head, dir);
-    this.ray.far = dist;
-    const hit = this.ray.intersectObjects(this.walls, false)[0];
-    const d = hit ? Math.max(0.6, hit.distance - 0.3) : dist;
+    // If a wall is close behind, rise over the shoulder (steeper angles) until
+    // there's room; in small rooms the camera ends up looking down from above.
+    let dir = new THREE.Vector3(), d = 0, hit: THREE.Intersection | undefined;
+    for (const p of [this.input.pitch, 0.7, 0.95, 1.2]) {
+      const pp = Math.max(p, this.input.pitch);
+      const cand = new THREE.Vector3(Math.sin(yaw) * Math.cos(pp), Math.sin(pp), Math.cos(yaw) * Math.cos(pp));
+      this.ray.set(head, cand);
+      this.ray.far = dist;
+      const h = this.ray.intersectObjects(this.walls, false)[0];
+      const dd = h ? Math.max(0.6, h.distance - 0.3) : dist;
+      if (dd > d) { d = dd; dir = cand; hit = h; }
+      if (dd >= 2.6) break;
+    }
+    // Never look at the back of your own head from a few centimetres.
+    this.player.root.visible = d > 0.9;
     const want3 = head.clone().addScaledVector(dir, d);
     if (!this.camPos.lengthSq()) this.camPos.copy(want3);
     this.camPos.lerp(want3, Math.min(1, dt * 12));

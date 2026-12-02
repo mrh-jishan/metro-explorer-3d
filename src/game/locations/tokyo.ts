@@ -152,6 +152,9 @@ const shinjukuBoxes: BoxDef[] = [
   ...[-4, 6, 16].flatMap((x) => [-8, 8].map((z) => ({ at: [x, 2.5, z], size: [0.9, 5, 0.9], color: 0xe2e5e4, solid: true } as BoxDef))),
   // Kiosk
   { at: [8, 1, 0], size: [3, 2, 2], color: 0x16a34a, solid: true },
+  // Fare adjustment machine (精算機) beside the gates, on the platform side.
+  { at: [-15.2, 0.9, -7.2], size: [0.9, 1.8, 1.3], color: 0xfde68a, solid: true },
+  { at: [-15.66, 1.2, -7.2], size: [0.04, 0.6, 0.9], color: 0x0f766e, emissive: 0x053b37 },
   // Exit doorways (dark openings) on the north, south and east walls.
   { at: [20, 1.6, -17.85], size: [6, 3.2, 0.2], color: 0x1f2937 },
   { at: [20, 1.6, 17.85], size: [6, 3.2, 0.2], color: 0x1f2937 },
@@ -175,6 +178,7 @@ export const SHINJUKU: LocationDef = {
   boxes: shinjukuBoxes,
   signs: [
     sign([-14.3, 3.4, 0], 'Exit gates', '改札口 · tap your IC card', { rotY: -Math.PI / 2, bg: JR_GREEN, size: [4.4, 0.9] }),
+    sign([-15.7, 2.4, -7.2], 'Fare adjustment', '精算機 · charge here', { rotY: -Math.PI / 2, bg: '#b45309', size: [2.8, 0.6] }),
     sign([4, 3.6, -0.3], 'East Exit', '東口', { rotY: Math.PI, bg: '#f2c94c', fg: '#1d2a2f', size: [3.6, 0.9], arrow: '↑' }),
     sign([4, 3.6, 0.3], 'South Exit', '南口', { bg: '#f2c94c', fg: '#1d2a2f', size: [3.6, 0.9], arrow: '↓' }),
     sign([14, 3.6, 0], 'West Exit', '西口 · Tochō', { rotY: -Math.PI / 2, bg: '#f2c94c', fg: '#1d2a2f', size: [3.6, 0.9], arrow: '→' }),
@@ -185,6 +189,7 @@ export const SHINJUKU: LocationDef = {
     sign([8, 2.4, -1.05], 'NewDays', 'kiosk', { rotY: Math.PI, bg: '#16a34a', size: [2.6, 0.6] }),
   ],
   interactables: [
+    { id: 'adjust', kind: 'machine', script: 'adjust', at: [-16.4, -7.2], label: 'Use the fare adjustment machine', radius: 1.6 },
     { id: 'gate-a', kind: 'gate', at: [-15, -2], label: 'Tap out', blocks: 4, radius: 1.6, gate: { pay: 'ic', dir: 'out', fare: 540, flag: 'gate-out' } },
     { id: 'gate-b', kind: 'gate', at: [-15, 2], label: 'Tap out', blocks: 5, radius: 1.6, gate: { pay: 'ic', dir: 'out', fare: 540, flag: 'gate-out' } },
     { id: 'east', kind: 'door', at: [20, -16.6], label: 'Go out the East Exit', to: { location: 'street', spawn: 'station' }, radius: 2.4 },

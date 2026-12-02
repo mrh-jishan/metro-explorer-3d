@@ -71,28 +71,35 @@ Live streams reconnect every 5 minutes (function time limit); caches live in
 
 ## Travel game
 
-**▶ Play: Arrival day** (Tokyo home screen, or `#/tokyo/play`) turns the city
-into a third-person mission for first-time visitors: land at Haneda, withdraw
-yen at a 7 Bank ATM (and remember your card), buy a PASMO at a cash-only
-ticket machine, tap through the Keikyu gates, find Platform 1 and queue
-properly, ride the real Keikyu and JR route to Shinjuku (ride mode, time-lapse,
-skippable), tap out, find the East Exit (東口) and buy lunch at a convenience
-store using basic Japanese. Etiquette questions pop up at the right moments;
-manners, phrases learned and money spent are scored at the end.
+**▶ Play the travel game** (home screen of Tokyo, New York, London or Seoul, or
+`#/<city>/play`) turns the cities into third-person missions for first-time
+visitors, with real phrases, real etiquette and the real train ride in between:
+
+| Mission | City | What you practise |
+|---|---|---|
+| Arrival day | Tokyo | 7 Bank ATM (take your card first), PASMO (cash only, deposit), gates, Platform 1 and queueing, Keikyu + JR ride, fare adjustment machine, East Exit, konbini register phrases |
+| A shrine and a bowl of ramen | Tokyo | torii bow, temizuya steps, offering and two bows / two claps / one bow, omikuji, meal-ticket machine, itadakimasu / gochisōsama, no tipping |
+| Your first Shinkansen | Tokyo | reserved seat (E side for Mt Fuji), oversized luggage rule, ekiben, two-ticket transfer gates, car numbers, cleaning crew, asking before reclining |
+| Your first subway ride | New York | Uptown vs Downtown entrances, OMNY ($2.90, weekly cap), local 1 vs express 2/3, deli ordering ("regular" coffee), tipping |
+| The Tube and a meal deal | London | contactless tap in/out, card clash, daily cap, stand on the right, mind the gap, queueing, meal deal, "You alright?" |
+| T-money and Myeong-dong | Seoul | global ATM, T-money from a convenience store (cash top-up), Line 4, pink seats, exit numbers, call bell, pay at the counter |
 
 - Engine (`src/game/engine/`): Three.js at metre scale, Rapier physics
   (WebAssembly, loaded only when the game opens), kinematic character
-  controller, procedural walk animation, third-person camera that never clips
-  through walls, keyboard / mouse / touch joystick.
-- Data (`src/game/locations/`, `src/game/missions/`): locations are layouts
-  (rooms, solid boxes, signs, floor markings, people, interactables, trigger
-  zones) and missions are objectives that complete when a flag is set, plus
-  etiquette checks, so other cities are new data files.
-- UI (`src/game/ui/`): objective, wallet, minimap, phone (wallet, phrasebook,
-  mission), and the interaction screens (ATM, ticket machine, shelves, register
-  dialogue, information desk, etiquette questions). Progress is saved locally.
-- Testing: add `?debug` to the URL to expose the engine as `window.__game`
-  (for example `__game.teleport(x, z)`).
+  controller, third-person camera that rises over your shoulder in tight
+  rooms, keyboard / mouse / touch joystick.
+- People: skinned characters generated in code (19-bone skeleton, smooth
+  joints, idle / walk / run blended by speed, bow / wave / clap / pray / nod).
+- Sound: synthesised with Web Audio (ambience per place, footsteps, gate and
+  machine sounds, an original door chime, shrine bell) plus spoken
+  announcements and staff lines in the local language (speech synthesis).
+- Data (`src/game/missions/`, `src/game/locations/`): a mission is data:
+  locations (rooms, solid boxes, signs, floor markings, people, interactables,
+  zones), scripts (machine screens and conversations with conditions and
+  effects), shops, gates (IC, contactless with daily cap, paper tickets),
+  etiquette checks, phrases, currency and the real ride segment.
+- Testing: add `?debug` to the URL to expose `window.__game`,
+  `window.__mission` and `window.__save`.
 
 ## Live data
 

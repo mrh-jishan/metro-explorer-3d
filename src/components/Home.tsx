@@ -1,3 +1,4 @@
+import { GAME_CITIES } from '../game/cities';
 import { cityPack, network } from '../state/city';
 import { href } from '../state/ui';
 import { availableCities } from '../state/city';
@@ -5,6 +6,7 @@ import { MissionCard } from './common';
 
 export function Home() {
   const pack = cityPack.value, net = network.value;
+  const hasMissions = !!pack && GAME_CITIES.has(pack.meta.id);
   if (!pack || !net) return null;
   const featured = pack.missions.slice(0, 4);
   const km = Math.round(net.lines.reduce((a, l) => a + l.net.length, 0) / 1000);
@@ -21,8 +23,8 @@ export function Home() {
           <div><b>{pack.destinations.length}</b><span>destinations</span></div>
         </div>
         <div class="cta-row">
-          {pack.meta.id === 'tokyo' && <a class="btn primary play-cta" href={href('play')}>▶ Play: Arrival day</a>}
-          <a class={`btn ${pack.meta.id === 'tokyo' ? 'ghost' : 'primary'}`} href={href('explore')}>Explore in 3D</a>
+          {hasMissions && <a class="btn primary play-cta" href={href('play')}>▶ Play the travel game</a>}
+          <a class={`btn ${hasMissions ? 'ghost' : 'primary'}`} href={href('explore')}>Explore in 3D</a>
           <a class="btn ghost" href={href('plan')}>Plan a journey</a>
         </div>
 
