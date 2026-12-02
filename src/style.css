@@ -1013,3 +1013,12 @@ html, body { touch-action: pan-x pan-y; }
   .g-stats { grid-template-columns: repeat(2, 1fr); }
   .g-ride-note { left: 8px; right: 8px; transform: none; flex-wrap: wrap; }
 }
+/* Game top bar on phones: one compact line, never over the objective card. */
+.g-btn { white-space: nowrap; }
+@media (max-width: 720px) {
+  .g-top { top: calc(8px + env(safe-area-inset-top)); left: 8px; right: 8px; gap: 6px; }
+  .g-btn { padding: 9px 11px; }
+  .g-loc { min-width: 0; flex: 1; padding: 8px 12px; }
+  .g-loc b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .g-objective { top: calc(58px + env(safe-area-inset-top)); }
+}
