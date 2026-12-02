@@ -845,3 +845,52 @@ body[data-riding='1'] .fps { top: 66px; }
 .logo-3d { display: inline-block; font-size: 11px; font-weight: 900; letter-spacing: .02em; color: #fff; padding: 2px 6px 3px; border-radius: 6px; background: linear-gradient(180deg, #ff6a4d, #c8302a); box-shadow: 0 2px 0 #8f201b, inset 0 1px 0 rgba(255,255,255,.35); transform: translateY(-1px); }
 .brand { padding: 6px 14px 6px 6px; }
 @media (max-width: 720px) { .logo-text { display: none; } }
+
+/* ---------- phones: one consolidated layout ----------
+   Header = two fixed rows: [logo][city][search][level] and the tabs, so
+   everything below can offset from --top. Bottom UI respects the home bar. */
+@media (max-width: 720px) {
+  :root { --top: calc(112px + env(safe-area-inset-top)); --safe-b: env(safe-area-inset-bottom); }
+  .topbar { top: calc(8px + env(safe-area-inset-top)); left: 8px; right: 8px; gap: 6px; flex-wrap: wrap; align-items: stretch; }
+  .brand { padding: 4px; flex: 0 0 auto; }
+  .brand .logo svg { width: 32px; height: 32px; }
+  .city-picker { flex: 0 0 auto; }
+  .city-btn { height: 100%; padding: 0 10px; }
+  .search { order: 3; flex: 1 1 0; min-width: 0; }
+  .search input { padding: 10px 12px; font-size: 16px; } /* 16px: iOS doesn't zoom on focus */
+  .search-list { position: fixed; left: 8px; right: 8px; top: calc(60px + env(safe-area-inset-top)); min-width: 0; max-height: 60dvh; }
+  .xp-chip { order: 4; margin-left: 0; padding: 4px; gap: 6px; }
+  .xp-chip .lv { padding: 6px 7px; }
+  .xp-count { display: none; }
+  .nav { order: 10; flex: 1 1 100%; justify-content: space-between; overflow-x: auto; scrollbar-width: none; }
+  .nav a { flex: 1 0 auto; text-align: center; padding: 8px 6px; font-size: 13.5px; }
+  .zoom-ctrl { top: calc(var(--top) + 8px); right: 8px; bottom: auto; }
+
+  /* Sheets and bottom panels stay below the header and above the home bar. */
+  .sheet { padding: calc(var(--top) + 4px) 8px calc(8px + var(--safe-b)); }
+  .sheet-close { top: 14px; right: 14px; }
+  .sheet h1 { font-size: 24px; margin-right: 44px; overflow-wrap: anywhere; }
+  .panel, .info-panel, .home-panel { bottom: calc(8px + var(--safe-b)); max-height: calc(100dvh - var(--top) - 24px - var(--safe-b)); overflow-y: auto; }
+  .timebar { bottom: calc(8px + var(--safe-b)); }
+
+  /* Ride HUD: line card on top, controls in a compact grid at the bottom, next station above them. */
+  .ride-top { top: var(--top); left: 8px; right: 8px; transform: none; max-width: none; padding: 8px 10px; gap: 10px; justify-content: space-between; }
+  .ride-line b { max-width: 46vw; font-size: 15px; }
+  .ride-line small { font-size: 11.5px; }
+  .ride-tags { display: none; }
+  .ride-speed { min-width: 52px; padding-left: 10px; }
+  .ride-speed b { font-size: 22px; }
+  .ride-controls { left: 8px; right: 8px; bottom: calc(8px + var(--safe-b)); transform: none; max-width: none; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 6px; }
+  .ride-controls .seg { grid-column: 1 / -1; display: flex; }
+  .ride-controls .seg button { flex: 1; }
+  .ride-controls .btn { width: 100%; justify-content: center; }
+  .ride-controls .btn:only-of-type { grid-column: 1 / -1; }
+  .ride-getoff { max-width: none; }
+  .ride-hint { display: none; }
+  .ride-left { left: 8px; right: 8px; top: auto; width: auto; bottom: calc(112px + var(--safe-b)); max-height: none; }
+  .ride-next { padding: 10px 14px; border-radius: 16px; }
+  .ride-next b { font-size: 20px; }
+
+  /* FPS readout: tiny, tucked into the top-right corner above the header. */
+  .fps { top: calc(1px + env(safe-area-inset-top)) !important; bottom: auto !important; right: 2px !important; padding: 1px 5px; font-size: 9px; }
+}

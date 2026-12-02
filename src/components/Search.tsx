@@ -68,7 +68,7 @@ export function Search() {
       <input
         ref={input}
         type="search"
-        placeholder="Search stations, places…  ( / )"
+        placeholder={typeof matchMedia !== 'undefined' && matchMedia('(max-width: 720px)').matches ? 'Search…' : 'Search stations, places…  ( / )'}
         aria-label="Search"
         value={q.value}
         onInput={(e) => { q.value = e.currentTarget.value; open.value = true; active.value = 0; }}
