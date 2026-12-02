@@ -261,6 +261,7 @@ export class TrackProfile {
       });
       bodies.castShadow = false;
       g.add(bodies, heads);
+      this.crowd = { people, bodies, heads };
     }
     if (furniture.length) {
       const pillarGeo = new THREE.BoxGeometry(0.05, 1, 0.05).translate(0, 0.5, 0);
@@ -273,6 +274,36 @@ export class TrackProfile {
       pm.castShadow = false;
       g.add(pm, bm);
     }
+  }
+
+  private crowd: { people: Person[]; bodies: THREE.InstancedMesh; heads: THREE.InstancedMesh } | null = null;
+
+  /**
+   * Platform life: while a train stands at a station, people on the platform
+   * edges walk to the doors and board (shrink away); once it leaves, new
+   * passengers gradually arrive. `dwelling` holds stop indices with a train in.
+   */
+  animateCrowds(dwelling: ReadonlySet<number>, dt: number) {
+    const c = this.crowd;
+    if (!c) return;
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3();
+    let changed = false;
+    c.people.forEach((p, i) => {
+      if (!p.edge) return;
+      const train = dwelling.has(p.stop);
+      const before = p.gone;
+      p.gone = train ? Math.min(1, p.gone + dt * p.speed) : Math.max(0, p.gone - dt * 0.06);
+      if (p.gone === before) return;
+      changed = true;
+      // Walk to the platform edge (0 to 0.35 of progress), then step aboard.
+      const walk = Math.min(1, p.gone / 0.35);
+      const u = p.u + (Math.sign(p.u) * 0.285 - p.u) * walk;
+      const s = p.gone < 0.35 ? 1 : Math.max(0, 1 - (p.gone - 0.35) / 0.25);
+      m4.compose(v.set(p.cx + p.nx * (u + p.lat), p.y, p.cz + p.nz * (u + p.lat)), q, sc.set(s, p.h * s, s));
+      c.bodies.setMatrixAt(i, m4);
+      c.heads.setMatrixAt(i, m4);
+    });
+    if (changed) c.bodies.instanceMatrix.needsUpdate = c.heads.instanceMatrix.needsUpdate = true;
   }
 
   /** Bulkhead: the hall cross-section with the tunnel opening cut out, facing along the track. */
@@ -388,7 +419,9 @@ export class TrackProfile {
     const furniture: Furniture[] = [];
     let seed = this.line.id.split('').reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7);
     const rand = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+    let stopIndex = -1;
     for (const st of this.line.net.stops) {
+      stopIndex++;
       const d = st.d * M;
       const station = net.station[st.station];
       if (!station) continue;
@@ -443,7 +476,7 @@ export class TrackProfile {
         const p = this.frame(dp);
         const edge = rand() < 0.8;
         const u = edge ? (rand() < 0.5 ? -1 : 1) * (0.2 + rand() * 0.05) : (rand() - 0.5) * 0.28;
-        people.push({ x: p.x + p.nx * (u + p.lat), y: p.y + 0.13, z: p.z + p.nz * (u + p.lat), c: PEOPLE[Math.floor(rand() * PEOPLE.length)], h: 0.9 + rand() * 0.2 });
+        people.push({ x: p.x + p.nx * (u + p.lat), y: p.y + 0.13, z: p.z + p.nz * (u + p.lat), c: PEOPLE[Math.floor(rand() * PEOPLE.length)], h: 0.9 + rand() * 0.2, stop: stopIndex, edge, nx: p.nx, nz: p.nz, u, lat: p.lat, cx: p.x, cz: p.z, gone: 0, speed: 0.25 + rand() * 0.5 });
       }
     }
     this.addCrowds(g, people, furniture);
@@ -580,7 +613,7 @@ function sleeperMaterial(): THREE.MeshLambertMaterial {
   return sleeperMat;
 }
 
-interface Person { x: number; y: number; z: number; c: number; h: number }
+interface Person { x: number; y: number; z: number; c: number; h: number; stop: number; edge: boolean; nx: number; nz: number; u: number; lat: number; cx: number; cz: number; gone: number; speed: number }
 interface Furniture { x: number; y: number; z: number; ang: number; kind: 'pillar' | 'bench'; top: number }
 /** Clothing: mostly dark office wear, some colour. */
 const PEOPLE = [0x23272c, 0x2c3138, 0x1f2a3a, 0x3a3f45, 0x23272c, 0x4b5057, 0x1c2530, 0xe9e6df, 0x8a6e52, 0x5d7a91, 0xb24a3c, 0x6a7f5a, 0xd8c7a5];

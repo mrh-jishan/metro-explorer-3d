@@ -16,6 +16,7 @@ import { TrackProfile, assignDepthLevels, solveCorridors } from '../track';
 const MODE_W: Record<string, number> = { metro: 1.4, rail: 1.7, monorail: 1.3, tram: 1, highspeed: 2, bus: 0.8 };
 export const LINE_Y = 0.6;
 const CAR_GAP = 0.03;
+const EMPTY: ReadonlySet<number> = new Set();
 
 /** Real train positions for lines with live data; other lines stay simulated. */
 export interface LiveFrame { lines: ReadonlySet<string>; trains: TrainState[] }
@@ -161,6 +162,7 @@ export function buildTransit(net: Network): TransitLayer {
   let world = false;
   const placed: PlacedTrain[] = [];
   let followId: string | null = null;
+  let lastCrowd = performance.now();
   let cullFocus: THREE.Vector3 | null = null, cullR2 = Infinity, lowDetail = false, frameCount = 0;
   const followPoses: CarPose[] = [];
   const trains: TrainState[] = [];
@@ -395,6 +397,20 @@ export function buildTransit(net: Network): TransitLayer {
         for (const lv of vis) if (!hidden.has(lv.line.id) && !live?.lines.has(lv.line.id) && showBus(lv.line)) trainsOn(lv.line, t, period, trains);
         if (live) for (const tr of live.trains) if (!hidden.has(tr.line.id) && showBus(tr.line)) trains.push(tr);
         dispatch(trains); // block separation: no train runs into the one ahead
+        // Platform life in ride mode: which stations have a train standing in them.
+        if (world && viewFocus) {
+          const dwell = new Map<string, Set<number>>();
+          for (const tr of trains) {
+            const stops = tr.line.net.stops;
+            for (let i = 0; i < stops.length; i++) if (Math.abs(stops[i].d - tr.d) < 15) { (dwell.get(tr.line.id) ?? dwell.set(tr.line.id, new Set()).get(tr.line.id)!).add(i); break; }
+          }
+          const dtc = Math.min(0.1, Math.max(0, (performance.now() - lastCrowd) / 1000));
+          lastCrowd = performance.now();
+          for (const rg of rideGroup.children) {
+            const tp = rg.userData.track as TrackProfile | undefined;
+            if (tp && rg.visible) tp.animateCrowds(dwell.get(tp.line.id) ?? EMPTY, dtc);
+          }
+        }
         const k = Math.max(1, 2.6 / (0.3 * ppu)); // keep trains a few pixels wide when zoomed out
         for (const tr of trains) placeTrain(tr, k);
       }

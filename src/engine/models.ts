@@ -74,6 +74,8 @@ export function railCar(cab: boolean, stainless = true): VehicleModel {
   ];
   if (cab) {
     neutral.push(part(box(0.02, 0.12, W * 0.8, L / 2 + 0.012, Y + 0.18, 0), GLASS)); // windscreen
+    neutral.push(part(box(0.022, 0.035, W * 0.55, L / 2 + 0.014, Y + 0.305, 0), 0xffa21f)); // lit destination display
+    for (const sd of [-1, 1]) neutral.push(part(box(0.14, 0.03, 0.004, -L * 0.3, Y + 0.3, sd * (W / 2 + 0.009)), 0xffa21f)); // side displays
     neutral.push(part(box(0.02, 0.03, 0.05, L / 2 + 0.014, Y + 0.08, W * 0.3), LIGHT));
     neutral.push(part(box(0.02, 0.03, 0.05, L / 2 + 0.014, Y + 0.08, -W * 0.3), LIGHT));
     livery.push(part(box(0.025, 0.11, W + 0.004, L / 2 + 0.005, Y + 0.06, 0), 0xffffff)); // coloured front skirt
