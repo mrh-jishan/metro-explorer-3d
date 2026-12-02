@@ -30,6 +30,8 @@ export interface LineMeta {
   color: string;
   mode: Mode;
   loop?: boolean;
+  /** Use OSM tunnel tags as-is (systems with long surface sections, e.g. London). */
+  osmTunnels?: boolean;
   /** Runs in one direction only (e.g. a bus route pattern). */
   oneWay?: boolean;
   /** Train livery: body colour and band colours (defaults: stainless body, line-colour band). */

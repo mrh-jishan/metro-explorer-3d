@@ -384,7 +384,10 @@ export function createEngine(container: HTMLElement, labelLayer: HTMLElement, ho
     },
     setViewOffset(px) { offsetX = px; resize(); },
     overview(autoRotate = false) {
-      flyTo(-150, 80, 1.15);
+      // Fit the city's network bounds (Tokyo is ~3x larger than Kyoto).
+      const w = bounds.maxX - bounds.minX, h = bounds.maxZ - bounds.minZ;
+      const zoom = Math.max(controls.minZoom, Math.min(4, (VIEW * 1.25) / Math.max(w * 0.75, h)));
+      flyTo((bounds.minX + bounds.maxX) / 2, (bounds.minZ + bounds.maxZ) / 2, zoom);
       controls.autoRotate = autoRotate && !reduceMotion;
     },
     ride(req) {

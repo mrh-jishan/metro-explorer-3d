@@ -15,9 +15,11 @@ import { OdptCity } from './odpt/service.ts';
 import { BusNetwork } from './odpt/bus.ts';
 import { geocode } from './geocode.ts';
 import { MtaCity } from './mta.ts';
+import { TflCity } from './tfl.ts';
 
 const cities = new Map<string, OdptCity>();
 const mtaCities = new Map<string, MtaCity>();
+if (existsSync('src/cities/london/tfl-stops.json')) mtaCities.set('london', new TflCity(JSON.parse(readFileSync('src/cities/london/network.json', 'utf8')), 'src/cities/london/tfl-stops.json'));
 if (existsSync('src/cities/nyc/mta-stops.json')) mtaCities.set('nyc', new MtaCity(JSON.parse(readFileSync('src/cities/nyc/network.json', 'utf8')), 'src/cities/nyc/mta-stops.json'));
 const busNets = new Map<string, BusNetwork[]>();
 const viewboxes = new Map<string, [number, number, number, number]>();
@@ -101,7 +103,7 @@ const server = createServer(async (req, res) => {
   if (mta) {
     try {
       switch (action) {
-        case 'status': return json(res, 200, { available: true, keyConfigured: true, feeds: mta.status(), lineColors: {}, staticFetchedAt: new Date().toISOString(), contactEmail: CONFIG.contactEmail, source: 'mta' });
+        case 'status': return json(res, 200, { available: true, keyConfigured: true, feeds: mta.status(), lineColors: {}, staticFetchedAt: new Date().toISOString(), contactEmail: CONFIG.contactEmail, source: cityId === 'london' ? 'tfl' : 'mta' });
         case 'trains': return json(res, 200, await mta.trains());
         case 'alerts': return json(res, 200, { date: '', alerts: [] });
         case 'departures': return json(res, 200, { ...(await mta.departures(decodeURIComponent(arg ?? ''))), staticFetchedAt: '' }, 15);

@@ -28,7 +28,7 @@ export function TimeBar() {
         <div class="tb-live">
           {fresh
             ? <><b>Real trains</b> on {fresh.liveLines.length} lines<small>Data as of {hhmm(fresh.date)} · others simulated</small></>
-            : rtAvailable.value ? <><b>Waiting for live data</b><small>Trains simulated meanwhile</small></> : <><b>Simulated trains</b><small>Realtime server offline</small></>}
+            : rtAvailable.value ? <><b>Waiting for live data</b><small>Trains simulated meanwhile</small></> : <><b>Simulated trains</b><small>No live feed for this city</small></>}
         </div>
       ) : (
         <>
@@ -45,7 +45,7 @@ export function TimeBar() {
           <button key={k} class={layers.value[k] ? 'on' : ''} aria-pressed={layers.value[k]} onClick={() => (layers.value = { ...layers.value, [k]: !layers.value[k] })}>{LAYER_LABEL[k]}</button>
         ))}
       </div>
-      <a class="tb-data" href={href('about')}>Data: {rtStatus.value?.source === 'mta' ? 'MTA' : 'ODPT'} · OSM</a>
+      <a class="tb-data" href={href('about')}>Data: {rtStatus.value?.source === 'mta' ? 'MTA' : rtStatus.value?.source === 'tfl' ? 'TfL' : 'ODPT'} · OSM</a>
     </div>
   );
 }

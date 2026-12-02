@@ -52,7 +52,7 @@ export class TrackProfile {
     const L = sampler.length;
     this.bridges = merge((net.bridges ?? []).map(([a, b]) => [a * M, b * M] as Interval));
     let tunnels: Interval[];
-    if (line.mode === 'metro') {
+    if (line.mode === 'metro' && !line.osmTunnels) {
       // OSM often leaves short tunnel pieces untagged: a subway is underground
       // everywhere except where it is mapped on a bridge/viaduct.
       tunnels = [];

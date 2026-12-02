@@ -12,13 +12,18 @@ export function About() {
       <div class="sheet-eyebrow">Data &amp; disclaimer</div>
       <h1>Where the data comes from</h1>
 
-      {st?.source === 'mta' && (
+      {(st?.source === 'mta' || st?.source === 'tfl') && (
         <section class="about-block">
-          <h2>New York realtime data</h2>
-          <p>Live train positions and arrival predictions come from the <b>Metropolitan Transportation Authority (MTA)</b> GTFS-realtime feeds. This app is not endorsed by or affiliated with the MTA. Predictions can change; check station displays.</p>
+          {cityPack.value?.meta.id === 'london' ? <>
+            <h2>London realtime data</h2>
+            <p>Powered by <b>TfL Open Data</b>. Contains OS data © Crown copyright and database rights 2016 and Geomni UK Map data © and database rights 2019. Not endorsed by Transport for London.</p>
+          </> : <>
+            <h2>New York realtime data</h2>
+            <p>Live train positions and arrival predictions come from the <b>Metropolitan Transportation Authority (MTA)</b> GTFS-realtime feeds. This app is not endorsed by or affiliated with the MTA. Predictions can change; check station displays.</p>
+          </>}
         </section>
       )}
-      {st?.source !== 'mta' && <>
+      {st?.source !== 'mta' && st?.source !== 'tfl' && <>
       <section class="about-block">
         <h2>Live trains, timetables and service status</h2>
         <p>The source of the public transportation data in this app is the <b>Public Transportation Open Data Center</b> (公共交通オープンデータセンター). It is based on data provided by the public transportation operators. <b>The accuracy and integrity of the data are not guaranteed.</b> Please do not contact the public transportation operators directly about the content of this app.</p>

@@ -10,18 +10,18 @@ import GtfsRealtimeBindings from 'gtfs-realtime-bindings';
 const FEEDS = ['', '-ace', '-bdfm', '-g', '-jz', '-l', '-nqrw'].map((s) => `https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs${s}`);
 
 interface NetLine { id: string; stops: { station: string }[] }
-interface Net { lines: NetLine[]; stations: { id: string; name: string }[] }
-interface StopEta { station: string; t: number; dirNS: string }
-interface Trip { id: string; route: string; stops: StopEta[]; stoppedAt: string | null }
+export interface Net { lines: NetLine[]; stations: { id: string; name: string }[] }
+export interface StopEta { station: string; t: number; dirNS: string }
+export interface Trip { id: string; route: string; stops: StopEta[]; stoppedAt: string | null; dest?: string }
 
 export class MtaCity {
-  private net: Net;
-  private map: Record<string, Record<string, string>>;
-  private trips: Trip[] = [];
-  private fetchedAt = 0;
-  private date = '';
-  private pending: Promise<void> | null = null;
-  private ok = false;
+  protected net: Net;
+  protected map: Record<string, Record<string, string>>;
+  protected trips: Trip[] = [];
+  protected fetchedAt = 0;
+  protected date = '';
+  protected pending: Promise<void> | null = null;
+  protected ok = false;
   readonly lines: string[];
 
   constructor(network: Net, stopsMapFile: string) {
@@ -30,7 +30,7 @@ export class MtaCity {
     this.lines = network.lines.map((l) => l.id);
   }
 
-  private async refresh() {
+  protected async refresh() {
     if (Date.now() - this.fetchedAt < 25_000) return;
     this.pending ??= (async () => {
       const trips: Trip[] = [];
@@ -69,8 +69,11 @@ export class MtaCity {
     await this.pending;
   }
 
+  protected operatorName = 'MTA New York City Transit';
+  protected timeZone = 'America/New_York';
+
   status() {
-    return [{ operator: 'MTA New York City Transit', enabled: true, needsKey: false, lines: this.lines, stations: true, timetable: true, trains: this.ok, alerts: false }];
+    return [{ operator: this.operatorName, enabled: true, needsKey: false, lines: this.lines, stations: true, timetable: true, trains: this.ok, alerts: false }];
   }
 
   /** Live positions in the app's format (same as the ODPT adapter). */
@@ -96,7 +99,7 @@ export class MtaCity {
       const prev = line.stops[i1 - step]?.station;
       trains.push({
         id: tr.id, line: tr.route, dir, delaySec: 0, type: 'Local',
-        dest: name.get(tr.stops[tr.stops.length - 1].station) ?? '',
+        dest: tr.dest ?? name.get(tr.stops[tr.stops.length - 1].station) ?? '',
         from: standing || !prev ? next.station : prev, to: standing || !prev ? null : next.station,
         valid: new Date((now + 90) * 1000).toISOString(),
       });
@@ -113,12 +116,12 @@ export class MtaCity {
     for (const tr of this.trips) {
       const here = tr.stops.find((s) => s.station === stationId && s.t >= now - 30);
       if (!here) continue;
-      const dest = name.get(tr.stops[tr.stops.length - 1].station) ?? '';
+      const dest = tr.dest ?? name.get(tr.stops[tr.stops.length - 1].station) ?? '';
       const dir = (here.dirNS === 'S' ? 0 : 1) as 0 | 1;
       const key = `${tr.route}|${here.dirNS}`;
       const g = groups.get(key) ?? groups.set(key, { line: tr.route, dir, next: [] }).get(key)!;
       const d = new Date(here.t * 1000);
-      g.next.push({ time: d.toLocaleTimeString('en-GB', { timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit', hour12: false }), inMin: Math.max(0, Math.round((here.t - now) / 60)), dest, type: 'Live', last: false });
+      g.next.push({ time: d.toLocaleTimeString('en-GB', { timeZone: this.timeZone, hour: '2-digit', minute: '2-digit', hour12: false }), inMin: Math.max(0, Math.round((here.t - now) / 60)), dest, type: 'Live', last: false });
     }
     for (const g of groups.values()) g.next = g.next.sort((a, b) => a.inMin - b.inMin).slice(0, 3);
     return { serviceDay: new Date().toISOString().slice(0, 10), dayType: 'live', groups: [...groups.values()] };

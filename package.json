@@ -13,7 +13,8 @@
     "dev:web": "vite",
     "start": "node --env-file-if-exists=.env server/index.ts",
     "check:collisions": "esbuild scripts/checks/collisions.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/collisions.mjs --log-level=warning && node node_modules/.cache/collisions.mjs",
-    "import:nyc-stops": "node scripts/nyc-stops.ts"
+    "import:nyc-stops": "node scripts/nyc-stops.ts",
+    "import:london-stops": "node scripts/london-stops.ts"
   },
   "dependencies": {
     "@preact/signals": "^2.11.4",
