@@ -1,6 +1,9 @@
 import type { GameMission, ScriptOption } from '../types';
 import { TOKYO_LOCATIONS } from '../locations/tokyo';
 import { atmScript, labelAmounts } from './common';
+import { japanEntryObjectives, japanEntryScripts, japanForms, traveller } from './japanEntry';
+
+const T = traveller('NH 106', 'Los Angeles');
 
 export const JPY = { symbol: '¥', minor: 0, code: 'JPY' } as const;
 
@@ -35,7 +38,7 @@ export const TOKYO_ARRIVAL: GameMission = {
   blurb: 'Haneda to Shinjuku: cash, an IC card, the train, the right exit and lunch.',
   icon: '✈️',
   minutes: 20,
-  intro: 'Your flight NH 106 just landed at Haneda Terminal 3. Clear immigration with your Visit Japan Web QR code, collect your bag, pass customs, get some yen, buy an IC card, ride to Shinjuku, find the right exit and grab lunch at a convenience store, like a local.',
+  intro: 'Your flight NH 106 from Los Angeles just landed at Haneda Terminal 3. Get your entry documents ready (Visit Japan Web QR or paper forms), clear immigration and customs, get some yen, then choose how to reach your hotel in Shinjuku: Keikyu, Monorail, Limousine Bus or taxi. Finish with lunch at a convenience store, like a local.',
   summary: 'You cleared immigration and customs, withdrew cash, bought an IC card, rode Keikyu and JR, found the East Exit and bought lunch in Japanese.',
   currency: JPY,
   wallet: { cash: 0, card: 120_000 },
@@ -44,18 +47,31 @@ export const TOKYO_ARRIVAL: GameMission = {
   locations: TOKYO_LOCATIONS,
   xp: 400,
   objectives: [
-    { id: 'imm', location: 'hnd-imm', target: 'officer', flag: 'immigration', text: 'Clear immigration in the Foreign Passports lane', hint: 'Have your passport and the Visit Japan Web QR code ready. Fingerprints and a photo are taken.' },
-    { id: 'bag', location: 'hnd-bag', target: 'carousel-3', flag: 'bag', text: 'Collect your bag (flight NH 106)', hint: 'Check the board: NH 106 is on carousel 3.' },
-    { id: 'customs', location: 'hnd-bag', target: 'customs', flag: 'customs', text: 'Clear customs at the e-gates', hint: 'Scan your Visit Japan Web QR code and passport; the gate checks your face.' },
+    ...japanEntryObjectives({ imm: 'hnd-imm', bag: 'hnd-bag', flight: 'NH 106', carousel: '3' }),
     { id: 'cash', location: 'hnd-lobby', target: 'atm', flag: 'cash', text: 'Get some yen from the 7 Bank ATM', hint: 'Japan still runs on cash in many places. 7 Bank ATMs take overseas cards.' },
-    { id: 'down', location: 'hnd-lobby', target: 'escalator', flag: 'zone:escalator', text: 'Take the escalator down to the trains (B1)', hint: 'Keikyu Line and Tokyo Monorail are on the basement floor. Stand on the left.' },
-    { id: 'ic', location: 'hnd-keikyu', target: 'ticket', flag: 'ic', text: 'Buy an IC card at a ticket machine', hint: 'An IC card (PASMO or Suica) works on almost every train and bus.' },
-    { id: 'in', location: 'hnd-keikyu', target: 'gate2', flag: 'gate-in', text: 'Tap in at the Keikyu ticket gates', hint: 'Touch your IC card on the reader on the right side of the gate.' },
-    { id: 'p1', location: 'hnd-keikyu', target: 'platform1', flag: 'zone:platform1', text: 'Find Platform 1 for Shinagawa', hint: 'Platform 1 is for Shinagawa and Yokohama (品川・横浜方面).' },
-    { id: 'queue', location: 'hnd-keikyu', target: 'queue', flag: 'zone:queue', text: 'Line up at the green queue markings', hint: 'People wait in lines beside each door, leaving the middle clear for passengers getting off.' },
-    { id: 'ride', location: 'hnd-keikyu', target: 'board', flag: 'rode', text: 'Board the train and ride to Shinjuku', hint: 'Keikyu to Shinagawa, then the JR Yamanote Line to Shinjuku. Your IC card covers both.' },
-    { id: 'out', location: 'shinjuku', target: 'gate-a', flag: 'gate-out', text: 'Tap out at the exit gates', hint: 'The fare is taken when you tap out. Short on balance? Use the yellow fare adjustment machine (精算機) beside the gates.' },
-    { id: 'east', location: 'shinjuku', target: 'exit-east', flag: 'zone:exit-east', text: 'Find the East Exit (東口)', hint: 'Shinjuku has over 200 exits. Follow the yellow signs: 東口 means East Exit.' },
+    { id: 'mode', location: 'hnd-lobby', target: 'kiosk0', flag: 'mode', text: 'Choose how to get to Shinjuku at Transport information', hint: 'Train, monorail, bus or taxi: each has its own price, time and steps.' },
+    // Keikyu train
+    { id: 'down', when: 'mode-keikyu', location: 'hnd-lobby', target: 'escalator', flag: 'zone:escalator', text: 'Take the escalator down to the Keikyu Line (B1)', hint: 'Stand on the left.' },
+    { id: 'ic', when: 'mode-keikyu', location: 'hnd-keikyu', target: 'ticket', flag: 'ic', text: 'Buy an IC card at a ticket machine', hint: 'An IC card (PASMO or Suica) works on almost every train and bus.' },
+    { id: 'in', when: 'mode-keikyu', location: 'hnd-keikyu', target: 'gate2', flag: 'gate-in', text: 'Tap in at the Keikyu ticket gates' },
+    { id: 'p1', when: 'mode-keikyu', location: 'hnd-keikyu', target: 'platform1', flag: 'zone:platform1', text: 'Find Platform 1 for Shinagawa', hint: '品川・横浜方面 = for Shinagawa, Yokohama.' },
+    { id: 'queue', when: 'mode-keikyu', location: 'hnd-keikyu', target: 'queue', flag: 'zone:queue', text: 'Line up at the green queue markings' },
+    { id: 'ride', when: 'mode-keikyu', location: 'hnd-keikyu', target: 'board', flag: 'rode', text: 'Board the train and ride to Shinjuku', hint: 'Keikyu to Shinagawa, then the JR Yamanote Line. Your IC card covers both.' },
+    // Tokyo Monorail
+    { id: 'm-go', when: 'mode-mono', location: 'hnd-lobby', target: 'monorail', flag: 'in-mono', text: 'Head to the Tokyo Monorail', hint: 'Follow the blue monorail signs.' },
+    { id: 'm-ic', when: 'mode-mono', location: 'hnd-monorail', target: 'monoticket', flag: 'ic', text: 'Buy an IC card at the ticket machine' },
+    { id: 'm-in', when: 'mode-mono', location: 'hnd-monorail', target: 'mg1', flag: 'gate-in', text: 'Tap in at the monorail gates' },
+    { id: 'm-ride', when: 'mode-mono', location: 'hnd-monorail', target: 'mono', flag: 'rode', text: 'Ride the monorail to Hamamatsucho, then JR to Shinjuku', hint: 'Transfer at Hamamatsucho to the Yamanote Line (same IC card).' },
+    // Limousine Bus
+    { id: 'b-ticket', when: 'mode-bus', location: 'hnd-lobby', target: 'kiosk2', flag: 'limo-ticket', text: 'Buy a Limousine Bus ticket at the counter', hint: 'About ¥1,400 to Busta Shinjuku. Cash or card.' },
+    { id: 'b-curb', when: 'mode-bus', location: 'hnd-lobby', target: 'curb', flag: 'in-curb', text: 'Go outside to bus stop 5' },
+    { id: 'b-ride', when: 'mode-bus', location: 'hnd-curb', target: 'bus', flag: 'rode', text: 'Hand your bag to the staff and board the bus', hint: 'Keep the luggage claim tag; you\'ll need it to collect your bag.' },
+    // Taxi
+    { id: 't-curb', when: 'mode-taxi', location: 'hnd-lobby', target: 'curb', flag: 'in-curb', text: 'Go outside to the taxi rank' },
+    { id: 't-ride', when: 'mode-taxi', location: 'hnd-curb', target: 'taxi', flag: 'rode', text: 'Take a taxi to your hotel area', hint: 'Fixed fare to Shinjuku. The rear door opens by itself.' },
+    // Shinjuku (trains arrive inside the station; buses and taxis outside)
+    { id: 'out', when: 'mode-train', location: 'shinjuku', target: 'gate-a', flag: 'gate-out', text: 'Tap out at the exit gates', hint: 'The fare is taken when you tap out. Short on balance? Use the yellow fare adjustment machine (精算機) beside the gates.' },
+    { id: 'east', when: 'mode-train', location: 'shinjuku', target: 'exit-east', flag: 'zone:exit-east', text: 'Find the East Exit (東口)', hint: 'Shinjuku has over 200 exits. Follow the yellow signs: 東口 means East Exit.' },
     { id: 'shop', location: 'street', target: 'konbini', flag: 'in-konbini', text: 'Go into the convenience store', hint: 'Convenience stores (konbini) are everywhere: food, drinks, ATMs, even bills.' },
     { id: 'buy', location: 'konbini', target: 'counter', flag: 'bought', text: 'Buy lunch: pick food and a drink, then pay at the register', hint: 'Browse the shelves first, then go to the register.' },
   ],
@@ -68,6 +84,22 @@ export const TOKYO_ARRIVAL: GameMission = {
     'exit-east': { say: '東口 · East Exit. Head up to the street.', tone: 'good' },
   },
   etiquette: [
+    {
+      id: 'taxidoor', when: 'mode-taxi',
+      q: 'A taxi pulls up. How do you get in?',
+      options: [
+        { t: 'Wait: the driver opens the rear door automatically', ok: true, f: 'Right. Japanese taxi doors open and close automatically; don\'t pull or slam them.' },
+        { t: 'Open the front passenger door and sit next to the driver', f: 'Passengers sit in the back, and the driver opens the rear door for you.' },
+      ],
+    },
+    {
+      id: 'bustag', when: 'limo-ticket',
+      q: 'At the bus stop, staff take your suitcase and give you a small tag. What is it?',
+      options: [
+        { t: 'A luggage claim tag: show it to collect my bag at Shinjuku', ok: true, f: 'Exactly. Keep it safe until you get your bag back.' },
+        { t: 'A receipt I can throw away', f: 'It\'s the claim tag for your bag. Keep it!' },
+      ],
+    },
     {
       id: 'escalator', when: 'zone:escalator',
       q: 'You step onto the escalator with your suitcase. Where do you stand?',
@@ -103,7 +135,12 @@ export const TOKYO_ARRIVAL: GameMission = {
       ],
     },
   ],
-  rides: { main: { car: 'jp-commuter', from: 'haneda-airport-terminal-3', to: 'shinjuku', label: 'Riding to Shinjuku', via: 'Keikyu to Shinagawa, then the Yamanote Line (time-lapse)', arrive: { location: 'shinjuku', spawn: 'platform' }, flag: 'rode', operator: 'keikyu' } },
+  rides: {
+    main: { car: 'jp-commuter', from: 'haneda-airport-terminal-3', to: 'shinjuku', label: 'Keikyu to Shinjuku', via: 'Keikyu to Shinagawa, then the Yamanote Line (time-lapse)', arrive: { location: 'shinjuku', spawn: 'platform' }, flag: 'rode', operator: 'keikyu', doors: 'left' },
+    mono: { car: 'jp-commuter', from: 'haneda-airport-terminal-3', to: 'shinjuku', label: 'Tokyo Monorail, then JR', via: 'Monorail to Hamamatsucho, then the Yamanote Line (time-lapse)', arrive: { location: 'shinjuku', spawn: 'platform' }, flag: 'rode', operator: 'tokyo-monorail' },
+    limo: { car: 'coach', label: 'Airport Limousine Bus to Shinjuku', via: 'Shuto Expressway to Busta Shinjuku (time-lapse)', arrive: { location: 'street', spawn: 'station' }, flag: 'rode',
+      stops: [{ name: 'Haneda Airport T3', local: '羽田空港第3ターミナル', min: 0 }, { name: 'Shinjuku (Busta Shinjuku)', local: 'バスタ新宿', min: 45 }] },
+  },
   phrases: JA_PHRASES,
   catalogs: {
     food: [
@@ -122,8 +159,54 @@ export const TOKYO_ARRIVAL: GameMission = {
       { id: 'pocky', name: 'Chocolate sticks', local: 'チョコスティック', price: 180 },
     ],
   },
+  forms: japanForms(T),
+  traveller: T,
   scripts: {
+    ...japanEntryScripts({ flight: 'NH 106', carousel: '3', otherFlight: 'JL 44 · London', otherCarousel: '4' }),
     atm,
+    transport: {
+      id: 'transport', title: 'Transport information', sub: '交通案内', tone: 'light', start: 'a',
+      screens: [
+        { id: 'a', staff: { text: 'Hello! Where are you going?', local: 'こんにちは！どちらまで？' }, options: [{ t: 'Shinjuku, please. What are my options?', show: '!mode', next: 'b' }, { t: 'Thanks, I\'ve decided', show: 'mode', next: null }] },
+        { id: 'b', staff: { text: 'Four ways to Shinjuku. Trains are cheapest; the bus is easiest with luggage; taxis are the most comfortable.' }, text: 'Choose one:', options: [
+          { t: 'Keikyu Line train', sub: '≈ ¥540 with an IC card · ~45 min · change at Shinagawa · escalator down to B1', effects: [{ flag: 'mode-keikyu' }, { flag: 'mode-train' }, { flag: 'mode', say: 'Keikyu it is: escalator down to B1.', tone: 'good' }], next: null },
+          { t: 'Tokyo Monorail + JR', sub: '≈ ¥700 · ~45 min · change at Hamamatsucho · monorail entrance on this floor', effects: [{ flag: 'mode-mono' }, { flag: 'mode-train' }, { flag: 'mode', say: 'Monorail: follow the blue signs on this floor.', tone: 'good' }], next: null },
+          { t: 'Airport Limousine Bus', sub: '≈ ¥1,400 · 35-75 min (traffic) · straight to Busta Shinjuku · staff load your bags', effects: [{ flag: 'mode-bus' }, { flag: 'mode', say: 'Bus: buy a ticket at the Limousine Bus counter, then stop 5 outside.', tone: 'good' }], next: null },
+          { t: 'Taxi', sub: '≈ ¥8,300 fixed fare to Shinjuku (late-night surcharge) · ~40 min · door to door', effects: [{ flag: 'mode-taxi' }, { flag: 'mode', say: 'Taxi: the rank is outside, through the west doors.', tone: 'good' }], next: null },
+        ] },
+      ],
+    },
+    limo: {
+      id: 'limo', title: 'Limousine Bus tickets', sub: 'リムジンバス乗車券', tone: 'light', start: 'a',
+      screens: [
+        { id: 'a', staff: { text: 'Shinjuku? The next bus leaves stop 5 in about 15 minutes. ¥1,400.', local: '新宿行きは5番乗り場です。' }, options: [
+          { t: 'Pay ¥1,400 in cash', enable: 'cash>=1400&mode-bus', effects: [{ pay: { amount: 1400, from: 'cash' }, sfx: 'coin' }], next: 'b' },
+          { t: 'Pay by card', enable: 'card>=1400&mode-bus', effects: [{ pay: { amount: 1400, from: 'card' }, sfx: 'card' }], next: 'b' },
+          { t: 'Just asking, thanks', next: null },
+        ] },
+        { id: 'b', staff: { text: 'Here\'s your ticket. Staff at the stop will load your suitcase.' }, options: [{ t: 'Arigatō gozaimasu', effects: [{ phrase: 'arigato', emote: 'bow', flag: 'limo-ticket', say: 'Ticket in hand. Out through the west doors to stop 5.', tone: 'good' }], next: null }] },
+      ],
+    },
+    taxi: {
+      id: 'taxi', title: 'Taxi', sub: 'タクシー', tone: 'light', start: 'a',
+      screens: [
+        { id: 'a', text: 'A taxi pulls up at the rank. The rear door swings open by itself.', options: [
+          { t: '(Wait for the door, get in the back)', show: 'mode-taxi', effects: [{ manners: 1 }], next: 'b' },
+          { t: 'I\'m taking another option', next: null },
+        ] },
+        { id: 'b', staff: { text: 'Dochira made? (Where to?)', local: 'どちらまで？' }, options: [
+          { t: '(Show the hotel address on your phone) Kono hoteru made onegaishimasu', sub: 'To this hotel, please', effects: [{ phrase: 'onegai', manners: 1, log: { who: 'note', text: 'Showing the address in Japanese is the easiest way; many drivers use the navigation.' } }], next: 'c' },
+          { t: 'Shinjuku!', effects: [{ log: { who: 'note', text: 'Shinjuku is huge; the driver asks for the exact address. Show it on your phone.' } }], next: 'c' },
+        ] },
+        { id: 'c', staff: { text: 'Fixed fare to Shinjuku ward: ¥8,300. Card is fine.' }, text: 'About 40 minutes later, you arrive near Shinjuku Station East Exit.', options: [
+          { t: 'Pay by card', enable: 'card>=8300', effects: [{ pay: { amount: 8300, from: 'card' }, sfx: 'card' }], next: 'd' },
+          { t: 'Pay in cash', enable: 'cash>=8300', effects: [{ pay: { amount: 8300, from: 'cash' }, sfx: 'coin' }], next: 'd' },
+        ] },
+        { id: 'd', staff: { text: 'Arigatō gozaimashita.', local: 'ありがとうございました。' }, text: 'No tip needed in Japan; the door opens for you again.', options: [
+          { t: 'Arigatō gozaimasu', effects: [{ phrase: 'arigato', emote: 'bow', flag: 'rode', goto: { location: 'street', spawn: 'station' } }], next: null },
+        ] },
+      ],
+    },
     pasmo: {
       id: 'pasmo', title: 'Ticket machine', sub: '京急線 · Keikyu Line', tone: 'kiosk', start: 'lang',
       screens: [
@@ -155,43 +238,6 @@ export const TOKYO_ARRIVAL: GameMission = {
           { t: 'Charge ¥2,000', enable: 'cash>=2000', effects: [{ cash: -2000, ic: { add: 2000 }, sfx: 'coin', say: 'Charged. Balance {ic}. Now tap out at the gates.', tone: 'good' }], next: null },
           { t: 'Cancel', next: null },
         ] },
-      ],
-    },
-    immigration: {
-      id: 'immigration', title: 'Immigration', sub: '入国審査', tone: 'light', start: 'a',
-      screens: [
-        { id: 'a', staff: { text: 'Next, please. Passport, please.', local: 'パスポートをお願いします。' }, options: [
-          { t: '(Hand over your passport and show the Visit Japan Web QR code)', effects: [{ manners: 1, log: { who: 'note', text: 'Registering on Visit Japan Web before you fly gives you QR codes for immigration and customs.' } }], next: 'b' },
-          { t: '(Hand over your passport only)', effects: [{ log: { who: 'note', text: 'That works too, but the Visit Japan Web QR code (or a paper card) speeds things up.' } }], next: 'b' },
-        ] },
-        { id: 'b', staff: { text: 'Both index fingers on the scanner, please.', local: '両手の人差し指をのせてください。' }, options: [{ t: '(Place both index fingers on the scanner)', effects: [{ sfx: 'beep' }], next: 'c' }] },
-        { id: 'c', staff: { text: 'Please look at the camera.', local: 'カメラを見てください。' }, options: [{ t: '(Take off your hat and glasses, look at the camera)', effects: [{ sfx: 'beep' }], next: 'd' }] },
-        { id: 'd', staff: { text: 'What is the purpose of your visit?' }, options: [{ t: 'Sightseeing', next: 'e' }, { t: 'Visiting friends', next: 'e' }] },
-        { id: 'e', staff: { text: 'How long will you stay?' }, options: [{ t: 'One week', next: 'f' }, { t: 'Ten days', next: 'f' }] },
-        { id: 'f', staff: { text: 'Welcome to Japan.', local: 'ようこそ日本へ。' }, text: 'A landing permission sticker goes into your passport.', options: [
-          { t: 'Arigatō gozaimasu', sub: 'Thank you', effects: [{ phrase: 'arigato', emote: 'bow', flag: 'immigration', say: 'Landing permission granted. On to baggage claim.', tone: 'good' }], next: null },
-        ] },
-      ],
-    },
-    bag: {
-      id: 'bag', title: 'Carousel 3', sub: 'NH 106 · Los Angeles', tone: 'light', start: 'a',
-      screens: [{ id: 'a', text: 'Bags tumble onto the belt. Lots of black suitcases look alike.', options: [
-        { t: 'Check the name tag, then lift my suitcase off', effects: [{ flag: 'bag', sfx: 'beep', say: 'Bag collected. Customs is straight ahead.', tone: 'good' }], next: null },
-        { t: 'Grab the first black suitcase', effects: [{ say: 'Check the tag first: taking someone else\'s bag is a common (and awkward) mistake.', tone: 'bad', sfx: 'fail' }] },
-      ] }],
-    },
-    wrongbag: {
-      id: 'wrongbag', title: 'Carousel 4', sub: 'JL 44 · London', tone: 'light', start: 'a',
-      screens: [{ id: 'a', text: 'This carousel is for flight JL 44. Check the board: your flight **NH 106** is on **carousel 3**.', options: [{ t: 'OK', next: null }] }],
-    },
-    customs: {
-      id: 'customs', title: 'Customs e-gate', sub: '税関 電子申告ゲート', tone: 'kiosk', start: 'a',
-      screens: [
-        { id: 'a', title: 'Electronic declaration', text: 'Scan the customs QR code from Visit Japan Web, then your passport (photo page).', options: [
-          { t: 'Scan QR code and passport', effects: [{ sfx: 'beep' }], next: 'b' },
-          { t: 'I have something to declare', effects: [{ say: 'Use the red counter on the left to declare goods.', tone: 'info' }] },
-        ] },
-        { id: 'b', title: 'Face recognition', text: 'Look at the camera. (Baggage may still be inspected by an officer.)', options: [{ t: '(Look at the camera)', effects: [{ flag: 'customs', sfx: 'ok', say: 'The gate opens. Welcome to Japan!', tone: 'good' }], next: null }] },
       ],
     },
     sim: {
@@ -233,10 +279,12 @@ export const TOKYO_ARRIVAL: GameMission = {
           { t: 'Hai, onegaishimasu', sub: 'Yes please (+¥5)', effects: [{ phrase: 'onegai' }, { phrase: 'fukuro' }, { extra: 5 }], next: 'pay' },
         ] },
         { id: 'pay', text: 'That\'s **{total}**. How will you pay?', options: [
-          { t: 'Tap my IC card on the reader', sub: 'IC: {ic}', enable: 'ic>=basket', effects: [{ pay: { amount: 'basket', from: 'ic' }, sfx: 'ok', log: { who: 'note', text: 'Piko! Paid with your IC card.' } }], next: 'thanks' },
-          { t: 'Put the cash on the tray', sub: 'Cash: {cash}', enable: 'cash>=basket', effects: [{ pay: { amount: 'basket', from: 'cash' }, manners: 1, sfx: 'coin', log: { who: 'note', text: 'Right: in Japan you place money on the small tray, not in the clerk\'s hand.' } }], next: 'thanks' },
+          { t: 'Pay with my IC card', sub: 'IC: {ic}', enable: 'ic>=basket', next: 'tapic' },
+          { t: 'Pay cash on the tray', sub: 'Cash: {cash}', enable: 'cash>=basket', next: 'tray' },
           { t: 'Hand the cash to the clerk', enable: 'cash>=basket', effects: [{ pay: { amount: 'basket', from: 'cash' }, sfx: 'coin', log: { who: 'note', text: 'The clerk gestures to the tray. Put money on the tray next time.' } }], next: 'thanks' },
         ] },
+        { id: 'tapic', options: [], action: { kind: 'drag', prompt: 'Touch your IC card to the reader', item: '💳', itemLabel: 'IC card', target: '📟', targetLabel: 'Reader', effects: [{ pay: { amount: 'basket', from: 'ic' }, sfx: 'ok', log: { who: 'note', text: 'Piko! Paid with your IC card.' } }], next: 'thanks' } },
+        { id: 'tray', options: [], action: { kind: 'drag', prompt: 'Place the money on the small tray (not in the clerk\'s hand)', item: '💴', itemLabel: 'Cash', target: '🍽️', targetLabel: 'Cash tray', effects: [{ pay: { amount: 'basket', from: 'cash' }, manners: 1, sfx: 'coin', log: { who: 'note', text: 'Right: in Japan you place money on the small tray.' } }], next: 'thanks' } },
         { id: 'thanks', staff: { text: 'Arigatō gozaimashita! (Thank you very much!)', local: 'ありがとうございました！' }, options: [
           { t: 'Arigatō gozaimasu', sub: 'Thank you', effects: [{ phrase: 'arigato', manners: 1, emote: 'bow', bag: 'clear', flag: 'bought', say: 'Lunch sorted. Enjoy your onigiri!', tone: 'good' }], next: null },
           { t: '(Leave without a word)', effects: [{ bag: 'clear', flag: 'bought', say: 'Lunch sorted. A quick "arigatō gozaimasu" goes a long way.', tone: 'info' }], next: null },

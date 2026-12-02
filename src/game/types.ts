@@ -134,7 +134,7 @@ export interface LocationDef {
 /**
  * A condition: a flag ("ic"), a negated flag ("!ic"), or a comparison on the
  * wallet: "cash>=1000", "ic>=200", "card>=500", "bag" (basket not empty),
- * "heat" (basket has something to heat), "icOwned".
+ * "heat" (basket has something to heat), "icOwned". Combine with "&" (all must hold).
  */
 export type Cond = string;
 
@@ -160,6 +160,8 @@ export interface Effect {
   emote?: Emote;
   sfx?: Sfx;
   speak?: { text: string; lang: string };
+  /** Move to another location (e.g. after a taxi ride). */
+  goto?: { location: string; spawn: string };
   /** Script variables (e.g. bag fee), used by "basket" payments as extra. */
   extra?: number;
 }
@@ -174,6 +176,8 @@ export interface ScriptOption {
   effects?: Effect[];
   /** Next screen id; null closes the script. Omitted: stay. */
   next?: string | null;
+  /** Opens this form (mission.forms) instead; the script closes. */
+  form?: string;
 }
 
 export interface ScriptScreen {
@@ -186,7 +190,31 @@ export interface ScriptScreen {
   staff?: { text: string; local?: string };
   /** A PIN pad: any digits, then go to `next`. */
   keypad?: { digits: number; next: string; hint?: string };
+  /** A physical action instead of (or besides) choices: hand over, press, tap. */
+  action?: ScreenAction;
   options: ScriptOption[];
+}
+
+/**
+ * Something you do with your hands: drag an item onto a target (passport to
+ * the officer, card into the slot, cash onto the tray), hold a pad (fingers on
+ * the scanner), or tap a target (`count` times: bell, claps).
+ */
+export interface ScreenAction {
+  kind: 'drag' | 'hold' | 'tap';
+  prompt: string;
+  item?: string;
+  itemLabel?: string;
+  target: string;
+  targetLabel?: string;
+  /** hold: seconds to hold. */
+  seconds?: number;
+  /** tap: how many taps. */
+  count?: number;
+  /** Shown in the conversation once done, e.g. "(You hand over your passport.)" */
+  done?: string;
+  effects?: Effect[];
+  next?: string | null;
 }
 
 export interface Script {
@@ -203,8 +231,39 @@ export interface Item { id: string; name: string; local: string; price: number; 
 
 // ---------------------------------------------------------------- missions
 
+/** One field of a paper (or online) form. Choices keep it quick on phones. */
+export interface FormField {
+  id: string;
+  label: string;
+  local?: string;
+  options: string[];
+  /** Accepted answer(s). */
+  answer: string | string[];
+  /** Shown when the answer is wrong. */
+  why: string;
+}
+
+/** A form to fill in (disembarkation card, customs declaration, e-Arrival...). */
+export interface FormDef {
+  id: string;
+  title: string;
+  local?: string;
+  intro: string;
+  fields: FormField[];
+  /** Applied when everything is filled in correctly. */
+  done: Effect[];
+}
+
+/** The player's travel documents (shown next to forms). */
+export interface Traveller {
+  name: string; nationality: string; passport: string; born: string; sex: string;
+  flight: string; from: string; stay: string; hotel: string; address: string; phone: string; purpose: string;
+}
+
 export interface Objective {
   id: string;
+  /** Only part of the mission when this holds (e.g. the train path, not the bus). */
+  when?: Cond;
   text: string;
   hint?: string;
   location: string;
@@ -263,6 +322,8 @@ export interface GameMission {
   objectives: Objective[];
   etiquette: EtiquetteCheck[];
   scripts: Record<string, Script>;
+  forms?: Record<string, FormDef>;
+  traveller?: Traveller;
   catalogs?: Record<string, Item[]>;
   zones?: Record<string, ZoneTip>;
   phrases: Record<string, { local: string; ro: string; en: string }>;

@@ -12,7 +12,7 @@ export function atmScript(o: {
     id: 'atm', title: o.title, sub: o.sub, tone: 'kiosk', start: 'lang',
     screens: [
       { id: 'lang', title: o.welcome, text: 'Choose your language.', options: o.languages.map((t) => ({ t, next: 'card' })) },
-      { id: 'card', title: 'Insert your card', text: o.cards, options: [{ t: 'Insert card', sub: 'Debit card', effects: [{ sfx: 'card' }], next: 'pin' }] },
+      { id: 'card', title: 'Insert your card', text: o.cards, options: [], action: { kind: 'drag', prompt: 'Insert your card into the slot', item: '💳', itemLabel: 'Debit card', target: '▭', targetLabel: 'Card slot', effects: [{ sfx: 'card' }], next: 'pin' } },
       { id: 'pin', title: 'Enter your PIN', keypad: { digits: 4, next: 'menu', hint: 'Any four digits work here. Shield the keypad with your hand.' }, options: [] },
       { id: 'menu', title: 'Select a transaction', options: [{ t: 'Withdrawal', next: 'amount' }, { t: 'Balance inquiry', effects: [{ say: 'Available: {card}' }] }] },
       { id: 'amount', title: 'How much?', text: o.advice, options: o.amounts.map((a, i) => ({ t: `#${i}`, enable: `card>=${a + o.fee}`, next: `fee${i}` })) },
@@ -23,13 +23,14 @@ export function atmScript(o: {
       ...o.amounts.map((_a, i) => ({
         id: `takecard${i}`, title: 'Please take your card',
         options: [
-          { t: 'Take your card', effects: [{ sfx: 'card' as const }], next: `takecash${i}` },
           { t: 'Wait for the cash first', effects: [{ say: 'The card comes out first. Forgetting it in the ATM is the most common mistake: take it now.', tone: 'bad' as const, sfx: 'fail' as const }] },
         ],
+        action: { kind: 'drag' as const, prompt: 'Your card is sticking out of the slot: take it', item: '💳', itemLabel: 'Your card', target: '👛', targetLabel: 'Wallet', effects: [{ sfx: 'card' as const }], next: `takecash${i}` },
       })),
       ...o.amounts.map((a, i) => ({
         id: `takecash${i}`, title: 'Please take your cash',
-        options: [{ t: `Take the cash`, effects: [{ cash: a, card: -(a + o.fee), flag: 'cash', sfx: 'coin' as const, say: 'You now have {cash} in cash.', tone: 'good' as const }], next: null }],
+        options: [],
+        action: { kind: 'drag' as const, prompt: 'Take your cash from the dispenser', item: '💴', itemLabel: 'Cash', target: '👛', targetLabel: 'Wallet', effects: [{ cash: a, card: -(a + o.fee), flag: 'cash', sfx: 'coin' as const, say: 'You now have {cash} in cash.', tone: 'good' as const }], next: null },
       })),
     ],
   };

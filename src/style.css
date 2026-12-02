@@ -1068,3 +1068,33 @@ button.g-phrase { border: 0; text-align: left; font-family: inherit; cursor: poi
 /* Ride bar: bottom centre, clear of the objective card */
 .g-ride-note { top: auto; bottom: calc(20px + env(safe-area-inset-bottom)); flex-wrap: wrap; justify-content: center; max-width: calc(100% - 420px); }
 @media (max-width: 900px) { .g-ride-note { left: 8px; right: 8px; transform: none; max-width: none; bottom: auto; top: calc(160px + env(safe-area-inset-top)); } }
+/* Game: forms */
+.g-form-intro { font-size: 14px; color: var(--ink-2); }
+.g-passport { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 12px; padding: 12px 14px; border-radius: 14px; background: linear-gradient(135deg, #1e3a5f, #0f2540); color: #e2e8f0; font-size: 12px; }
+.g-passport b { grid-column: 1 / -1; letter-spacing: .2em; font-size: 11px; color: #facc15; }
+.g-passport i { font-style: normal; font-weight: 800; color: #fff; }
+.g-form { display: grid; gap: 10px; }
+.g-field { padding: 10px 12px; border-radius: 12px; background: #fff; box-shadow: inset 0 0 0 1.5px var(--line); display: grid; gap: 6px; }
+.g-field.bad { box-shadow: inset 0 0 0 2px #dc2626; background: #fef2f2; }
+.g-field label { font-weight: 800; font-size: 13px; }
+.g-opts { display: flex; flex-wrap: wrap; gap: 6px; }
+.g-opts button { border: 0; border-radius: 9px; padding: 7px 10px; font: 600 13px/1.2 inherit; font-family: inherit; background: var(--paper-2); box-shadow: inset 0 0 0 1px var(--line); cursor: pointer; }
+.g-opts button.on { background: #1d2a2f; color: #fff; }
+.g-why { color: #b91c1c; font-weight: 600; }
+@media (max-width: 720px) { .g-passport { grid-template-columns: 1fr; } }
+/* Game: physical actions (drag / hold / tap) */
+.g-action { display: grid; gap: 8px; justify-items: center; padding: 12px; border-radius: 16px; background: linear-gradient(180deg, #f8fafc, #eef2f5); box-shadow: inset 0 0 0 1px var(--line); }
+.g-act-prompt { font-weight: 800; font-size: 16px; text-align: center; margin: 0; }
+.g-act-stage { display: flex; align-items: center; justify-content: space-around; gap: 24px; width: 100%; min-height: 150px; }
+.g-act-item, .g-act-target { display: grid; place-items: center; gap: 4px; border: 0; border-radius: 20px; padding: 14px 16px; min-width: 112px; min-height: 112px; font-family: inherit; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+.g-act-item { background: #fff; box-shadow: 0 8px 20px rgba(0,0,0,.15); transition: transform .25s; }
+.g-act-item.picked { outline: 3px solid #f5a524; }
+.g-act-target { background: #1d2a2f; color: #fff; box-shadow: inset 0 0 0 3px rgba(255,255,255,.15); position: relative; cursor: pointer; }
+.g-act-target.ready, .g-act-drag .g-act-target { box-shadow: inset 0 0 0 3px #f5a524; }
+.g-act-emoji { font-size: 46px; line-height: 1; }
+.g-act-item small, .g-act-target small { font-size: 12px; font-weight: 700; opacity: .85; }
+.g-act-target em { font-style: normal; font-weight: 800; color: #f5a524; }
+.g-ring { position: absolute; inset: -6px; width: calc(100% + 12px); height: calc(100% + 12px); transform: rotate(-90deg); pointer-events: none; }
+.g-ring circle { fill: none; stroke: rgba(255,255,255,.15); stroke-width: 6; }
+.g-ring circle.fill { stroke: #22c55e; stroke-dasharray: 276; }
+.g-action.done .g-act-target { background: #14532d; }

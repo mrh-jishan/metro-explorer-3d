@@ -5,7 +5,7 @@ import { GameAudio } from '../engine/audio';
 import type { GameMission, InteractableDef, LocationDef, ZoneDef } from '../types';
 import { GAME_MISSIONS, findMission, missionsFor } from '../missions';
 import { check, flags, fx, gameRideView, gameRiding, money, muted, newGame, panel, phoneOpen, prompt, quiz, resumeGame, run, save, savedRun, say, setFlag, toast, update } from '../state';
-import { QuizPanel, ScriptPanel, ShelfPanel } from './Panels';
+import { FormPanel, QuizPanel, ScriptPanel, ShelfPanel } from './Panels';
 import { availableCities, network } from '../../state/city';
 import { planOptions } from '../../sim/planner';
 import { rideInfo, rideRequest, startJourney, stopRide } from '../../state/ride';
@@ -31,9 +31,10 @@ function Mission({ mission: M }: { mission: GameMission }) {
   const [started, setStarted] = useState(false);
   const [loc, setLoc] = useState<LocationDef | null>(null);
   const [done, setDone] = useState(false);
-  const objective = M.objectives.find((o) => !flags.value.has(o.flag)) ?? null;
+  // Objectives that apply (their `when` holds) and aren't done yet, in order.
+  const objective = M.objectives.find((o) => check(o.when) && !flags.value.has(o.flag)) ?? null;
   // The engine is created once; its hooks call the latest handlers through this ref.
-  const handlers = useRef({ use: (_: InteractableDef) => {}, zone: (_z: ZoneDef, _s: number) => {} });
+  const handlers = useRef({ use: (_: InteractableDef) => {}, zone: (_z: ZoneDef, _s: number) => {}, enter: (_l: string, _s: string) => {} });
   const scripted = useRef<{ i: number; t: number; dwell: number } | null>(null);
   const lastAnnounced = useRef('');
   const rideId = useRef('main');
@@ -56,11 +57,12 @@ function Mission({ mission: M }: { mission: GameMission }) {
     fx.emote = (x) => e.emote(x);
     fx.sfx = (x) => a.sfx(x);
     fx.speak = (t, l) => a.speak(t, l || M.lang);
+    fx.goto = (l, sp) => { panel.value = null; handlers.current.enter(l, sp); };
     // ?debug in the URL exposes the engine for automated tests.
     if (new URLSearchParams(location.search).has('debug')) Object.assign(window, { __game: e, __mission: M, __save: () => save.value });
     return () => {
       e.dispose(); a.dispose(); eng.current = null; audio.current = null;
-      fx.emote = () => {}; fx.sfx = () => {}; fx.speak = () => {};
+      fx.emote = () => {}; fx.sfx = () => {}; fx.speak = () => {}; fx.goto = () => {};
       panel.value = null; quiz.value = null; prompt.value = null; phoneOpen.value = false;
     };
   }, []);
@@ -88,7 +90,7 @@ function Mission({ mission: M }: { mission: GameMission }) {
     flags.value;
     const e = eng.current;
     if (!e || !loc) return;
-    const o = M.objectives.find((x) => !flags.value.has(x.flag));
+    const o = M.objectives.find((x) => check(x.when) && !flags.value.has(x.flag));
     if (!o) { e.setMarker(null); return; }
     if (o.location === loc.id) e.setMarker(o.target ?? null);
     else e.setMarkerAt(e.exitToward(o.location));
@@ -105,7 +107,7 @@ function Mission({ mission: M }: { mission: GameMission }) {
 
   // Mission complete (read the signals first so the effect stays subscribed).
   useSignalEffect(() => {
-    const all = M.objectives.every((o) => flags.value.has(o.flag));
+    const all = M.objectives.every((o) => !check(o.when) || flags.value.has(o.flag));
     const asking = !!quiz.value;
     if (!started || !all || asking || done) return;
     setDone(true);
@@ -271,7 +273,7 @@ function Mission({ mission: M }: { mission: GameMission }) {
     if (t.speak) fx.speak(t.speak.text, t.speak.lang);
   }
 
-  handlers.current = { use, zone };
+  handlers.current = { use, zone, enter };
   const close = () => (panel.value = null);
   const s = save.value;
   const curQuiz = quiz.value ? M.etiquette.find((c) => c.id === quiz.value) : null;
@@ -324,7 +326,8 @@ function Mission({ mission: M }: { mission: GameMission }) {
       )}
 
       {toast.value && <Toast key={toast.value.at} />}
-      {script && <ScriptPanel key={script.id} script={script} lang={M.lang} onClose={close} />}
+      {script && <ScriptPanel key={script.id} script={script} lang={M.lang} onClose={close} openForm={(id) => (panel.value = { kind: 'form', id })} />}
+      {panel.value?.kind === 'form' && M.forms?.[panel.value.id] && <FormPanel key={panel.value.id} form={M.forms[panel.value.id]} traveller={M.traveller} onClose={close} />}
       {shelf && <ShelfPanel items={shelf} onClose={close} />}
       {curQuiz && <QuizPanel key={curQuiz.id} check={curQuiz} onDone={() => { setFlag(`q:${curQuiz.id}`); quiz.value = null; }} />}
       {phoneOpen.value && s && <Phone mission={M} onClose={() => (phoneOpen.value = false)} />}
@@ -447,7 +450,7 @@ function Phone({ mission: M, onClose }: { mission: GameMission; onClose: () => v
           {s.phrases.map((k) => M.phrases[k] && <button key={k} class="g-phrase" onClick={() => fx.speak(M.phrases[k].local, M.lang)}><b>{M.phrases[k].ro}</b><span class="jp">{M.phrases[k].local}</span><small>{M.phrases[k].en}</small></button>)}
         </div>}
         {tab === 'tasks' && <div class="g-phone-body">
-          {M.objectives.map((o) => <div key={o.id} class={`g-task${flags.value.has(o.flag) ? ' done' : ''}`}>{flags.value.has(o.flag) ? '✓' : '○'} {o.text}</div>)}
+          {M.objectives.filter((o) => check(o.when)).map((o) => <div key={o.id} class={`g-task${flags.value.has(o.flag) ? ' done' : ''}`}>{flags.value.has(o.flag) ? '✓' : '○'} {o.text}</div>)}
         </div>}
       </div>
     </div>

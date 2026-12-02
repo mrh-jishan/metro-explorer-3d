@@ -28,6 +28,8 @@ export function immigrationHall(o: {
   kiosks?: { text: string; sub?: string };
   script: string; next: { location: string; spawn: string }; nextLabel: string; nextSign: { text: string; sub?: string };
   announce?: LocationDef['announce'];
+  /** Writing desks with forms before the queue (script id). Officers then need your documents (flag "docs"). */
+  formDesk?: { text: string; sub?: string; script: string };
 }): LocationDef {
   const t = o.t;
   const props: PropDef[] = [
@@ -53,11 +55,15 @@ export function immigrationHall(o: {
   if (o.egates) signs.push(sign(t, [0.4, 4.6, 7.6], o.egates.text, o.egates.sub, { rotY: Math.PI, size: [4.6, 0.9] }));
   if (o.kiosks) signs.push(sign(t, [-12, 3.6, 10.4], o.kiosks.text, o.kiosks.sub, { rotY: Math.PI, size: [5, 0.8], bg: t.sign2, fg: t.sign2Fg }));
   const interactables: InteractableDef[] = [
-    { id: 'officer', kind: 'npc', script: o.script, at: [-8, -2.4], label: 'Go to the officer', radius: 1.8 },
+    { id: 'officer', kind: 'npc', script: o.script, at: [-8, -2.4], label: 'Go to the officer', radius: 1.8, ...(o.formDesk ? { requires: 'docs', blockedSay: 'Get your entry documents ready first: Visit Japan Web QR, or the paper forms at the desk on the left.' } : {}) },
     { id: 'next', kind: 'door', at: [0, -13.6], label: o.nextLabel, to: o.next, radius: 2.4, requires: 'immigration', blockedSay: 'Clear immigration first.' },
   ];
   if (o.egates) interactables.push({ id: 'egates', kind: 'npc', script: `${o.script}-egate`, at: [0.4, -2.4], label: 'Use an ePassport gate', radius: 1.6 });
   if (o.kiosks) interactables.push({ id: 'kiosk', kind: 'machine', script: `${o.script}-kiosk`, at: [-12, 7.8], label: 'Use a passport kiosk', radius: 2.2 });
+  if (o.formDesk) {
+    props.push({ kind: 'kiosk', at: [-15, 9], rotY: Math.PI, text: o.formDesk.text, sub: o.formDesk.sub, accent: 0x334155, width: 3.4 });
+    interactables.push({ id: 'forms', kind: 'npc', script: o.formDesk.script, at: [-15, 7.6], label: 'Entry documents (form desk)', radius: 2 });
+  }
   const zones: ZoneDef[] = [{ id: 'residents', at: [9, 4], size: [5, 6] }, { id: 'visitors', at: [-8, 4], size: [6, 6] }];
   return {
     id: o.id, name: o.name, nameLocal: o.local, size: [40, 30], floor: t.floor, wall: t.wall, ceiling: 7, ambient: 'hall', announce: o.announce,
@@ -77,7 +83,7 @@ export function baggageHall(o: {
   id: string; name: string; local?: string; t: AirportTheme;
   carousels: { n: string; flight: string }[]; yours: string;
   board: { title: string; lines: string[] };
-  customs: { kind: 'egates'; text: string; sub?: string; script: string } | { kind: 'channels'; green: string; red: string; greenSub?: string; redSub?: string; script: string };
+  customs: { kind: 'egates'; text: string; sub?: string; script: string; desk?: { script: string; requires?: string; blockedSay?: string }; requires?: string; blockedSay?: string } | { kind: 'channels'; green: string; red: string; greenSub?: string; redSub?: string; script: string };
   next: { location: string; spawn: string }; nextLabel: string;
 }): LocationDef {
   const t = o.t;
@@ -95,7 +101,8 @@ export function baggageHall(o: {
     props.push({ kind: 'kiosk', at: [-10, -11], text: 'Declare', sub: 'Red counter · 課税', accent: 0xb91c1c, width: 3 });
     signs.push(sign(t, [0, 4.6, -10.6], o.customs.text, o.customs.sub, { rotY: Math.PI, size: [6.4, 0.9] }));
     boxes.push({ at: [-15.5, 1.5, -11], size: [9, 3, 0.3], color: t.wall, solid: true }, { at: [14, 1.5, -11], size: [12, 3, 0.3], color: t.wall, solid: true });
-    interactables.push({ id: 'customs', kind: 'npc', script: o.customs.script, at: [0, -9.4], label: 'Use a customs e-gate', radius: 2.2 });
+    interactables.push({ id: 'customs', kind: 'npc', script: o.customs.script, at: [0, -9.4], label: 'Use a customs e-gate', radius: 2.2, requires: o.customs.requires, blockedSay: o.customs.blockedSay });
+    if (o.customs.desk) interactables.push({ id: 'customs-desk', kind: 'npc', script: o.customs.desk.script, at: [-10, -9.6], label: 'Customs inspection counter', radius: 2, requires: o.customs.desk.requires, blockedSay: o.customs.desk.blockedSay });
   } else {
     // Green channel (left) and red channel (right), with an officer at each.
     boxes.push({ at: [0, 1.5, -11], size: [0.3, 3, 6], color: t.wall, solid: true }, { at: [-14, 1.5, -11], size: [12, 3, 0.3], color: t.wall, solid: true }, { at: [14, 1.5, -11], size: [12, 3, 0.3], color: t.wall, solid: true });
@@ -130,6 +137,8 @@ export function arrivalsHall(o: {
   trains: { text: string; sub?: string; dir: 'down' | 'up'; to: { location: string; spawn: string } };
   greeting?: string;
   announce?: LocationDef['announce'];
+  /** Extra doors, signs and props (e.g. exits to buses and taxis). */
+  extra?: { interactables?: InteractableDef[]; signs?: SignDef[]; props?: PropDef[]; boxes?: BoxDef[] };
 }): LocationDef {
   const t = o.t;
   const kioskX = [-8, 0, 8, 16];
@@ -153,13 +162,15 @@ export function arrivalsHall(o: {
       // Meeting barrier with greeters, sliding doors you came through.
       { at: [-6, 0.5, 10.5], size: [14, 1, 0.12], color: 0x9ca3af, solid: true },
       { at: [-6, 1.5, 16.85], size: [6, 3, 0.2], color: 0x9fd3e6 },
+      ...(o.extra?.boxes ?? []),
     ],
     signs: [
       sign(t, [-6, 4.4, 16.6], 'Arrivals', o.greeting, { rotY: Math.PI, size: [5, 0.9] }),
       sign(t, [20, 4.6, 2], o.trains.text, o.trains.sub, { rotY: -Math.PI / 2, size: [5, 0.9], arrow: o.trains.dir === 'down' ? '↓' : '↑' }),
       sign(t, [2, 4.6, 0], o.trains.text, o.trains.sub, { rotY: -Math.PI / 2, size: [5, 0.9], arrow: '→' }),
+      ...(o.extra?.signs ?? []),
     ],
-    props, interactables,
+    props: [...props, ...(o.extra?.props ?? [])], interactables: [...interactables, ...(o.extra?.interactables ?? [])],
     zones: [{ id: 'escalator', at: [24, 2], size: [9, 1.4] }],
     standing: [
       ...[-12, -10, -7, -4, -1, 1].map((x, i) => ({ at: [x, 9.6] as [number, number], heading: Math.PI, shirt: [0x334155, 0x9f1239, 0xe2e8f0, 0x0e7490, 0x1f2937, 0xf59e0b][i], emote: (i % 3 === 0 ? 'wave' : undefined) as 'wave' | undefined })),

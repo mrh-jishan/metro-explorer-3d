@@ -1,5 +1,5 @@
 import type { BoxDef, LocationDef, SignDef } from '../types';
-import { HND_BAG, HND_IMM, HND_KEIKYU, HND_LOBBY } from './haneda';
+import { HND_BAG, HND_CURB, HND_IMM, HND_KEIKYU, HND_LOBBY, HND_MONORAIL } from './haneda';
 
 /**
  * Tokyo arrival day. Layouts are simplified but follow the real flow:
@@ -179,4 +179,4 @@ export const KONBINI: LocationDef = {
   standing: [{ at: [6.9, 1.5], heading: -Math.PI / 2, shirt: 0x1aa260 }],
 };
 
-export const TOKYO_LOCATIONS: Record<string, LocationDef> = { 'hnd-imm': HND_IMM, 'hnd-bag': HND_BAG, 'hnd-lobby': HND_LOBBY, 'hnd-keikyu': HND_KEIKYU, shinjuku: SHINJUKU, street: STREET, konbini: KONBINI };
+export const TOKYO_LOCATIONS: Record<string, LocationDef> = { 'hnd-imm': HND_IMM, 'hnd-bag': HND_BAG, 'hnd-lobby': HND_LOBBY, 'hnd-keikyu': HND_KEIKYU, 'hnd-curb': HND_CURB, 'hnd-monorail': HND_MONORAIL, shinjuku: SHINJUKU, street: STREET, konbini: KONBINI };

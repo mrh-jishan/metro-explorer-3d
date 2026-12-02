@@ -56,6 +56,7 @@ export const basketTotal = () => (save.value?.bag ?? []).reduce((a, b) => a + b.
 /** Evaluate a condition (see Cond in types.ts). */
 export function check(c: Cond | undefined, extra = 0): boolean {
   if (!c) return true;
+  if (c.includes('&')) return c.split('&').every((x) => check(x.trim(), extra));
   const s = save.value;
   if (!s) return false;
   if (c.startsWith('!')) return !check(c.slice(1), extra);
@@ -84,8 +85,8 @@ export function fill(t: string, extra = 0): string {
 }
 
 /** Presentation hooks the game view registers (animation, sound, speech). */
-export const fx: { emote: (e: Emote) => void; sfx: (s: Sfx) => void; speak: (text: string, lang: string) => void } = {
-  emote: () => {}, sfx: () => {}, speak: () => {},
+export const fx: { emote: (e: Emote) => void; sfx: (s: Sfx) => void; speak: (text: string, lang: string) => void; goto: (location: string, spawn: string) => void } = {
+  emote: () => {}, sfx: () => {}, speak: () => {}, goto: () => {},
 };
 
 export interface LogLine { who: 'staff' | 'you' | 'note'; text: string; local?: string }
@@ -114,6 +115,7 @@ export function run(effects: Effect[] | undefined, extra = 0): LogLine[] {
     if (e.emote) fx.emote(e.emote);
     if (e.sfx) fx.sfx(e.sfx);
     if (e.speak) fx.speak(e.speak.text, e.speak.lang);
+    if (e.goto) { const g = e.goto; setTimeout(() => fx.goto(g.location, g.spawn), 50); }
   }
   return out;
 }
@@ -122,7 +124,7 @@ export function run(effects: Effect[] | undefined, extra = 0): LogLine[] {
 
 export const prompt = signal<{ id: string; label: string } | null>(null);
 /** Open screen: a script, a shelf, or null. */
-export const panel = signal<{ kind: 'script' | 'shelf'; id: string } | null>(null);
+export const panel = signal<{ kind: 'script' | 'shelf' | 'form'; id: string } | null>(null);
 export const toast = signal<{ text: string; tone: 'good' | 'bad' | 'info'; at: number } | null>(null);
 export function say(text: string, tone: 'good' | 'bad' | 'info' = 'info') { toast.value = { text, tone, at: Date.now() }; }
 export const quiz = signal<string | null>(null);

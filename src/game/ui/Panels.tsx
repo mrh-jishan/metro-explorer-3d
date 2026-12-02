@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'preact/hooks';
-import type { EtiquetteCheck, Item, Script } from '../types';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import type { EtiquetteCheck, FormDef, Item, ScreenAction, Script, Traveller } from '../types';
 import { check, fill, fx, money, run, save, update, type LogLine } from '../state';
 
 function Shell({ title, sub, tone, onClose, children }: { title: string; sub?: string; tone: 'kiosk' | 'light'; onClose?: () => void; children: preact.ComponentChildren }) {
@@ -16,11 +16,61 @@ function Shell({ title, sub, tone, onClose, children }: { title: string; sub?: s
   );
 }
 
+/** A physical action: drag an item onto a target, hold a pad, or tap a target. */
+function ActionWidget({ a, onDone }: { a: ScreenAction; onDone: () => void }) {
+  const [drag, setDrag] = useState<{ x: number; y: number } | null>(null);
+  const [picked, setPicked] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const [taps, setTaps] = useState(0);
+  const [done, setDone] = useState(false);
+  const target = useRef<HTMLDivElement>(null);
+  const holdT = useRef<number | null>(null);
+  const finish = () => { if (done) return; setDone(true); fx.sfx('ok'); setTimeout(onDone, 350); };
+  const overTarget = (x: number, y: number) => { const r = target.current?.getBoundingClientRect(); return !!r && x > r.left - 20 && x < r.right + 20 && y > r.top - 20 && y < r.bottom + 20; };
+  const startHold = () => {
+    if (done) return;
+    const t0 = performance.now(), dur = (a.seconds ?? 1.5) * 1000;
+    const step = () => { const p = Math.min(1, (performance.now() - t0) / dur); setProgress(p); if (p >= 1) { holdT.current = null; finish(); } else holdT.current = requestAnimationFrame(step); };
+    fx.sfx('beep');
+    holdT.current = requestAnimationFrame(step);
+  };
+  const stopHold = () => { if (holdT.current) { cancelAnimationFrame(holdT.current); holdT.current = null; if (!done) setProgress(0); } };
+  return (
+    <div class={`g-action g-act-${a.kind}${done ? ' done' : ''}`}>
+      <p class="g-act-prompt">{a.prompt}</p>
+      <div class="g-act-stage">
+        {a.kind === 'drag' && !done && (
+          <button class={`g-act-item${picked ? ' picked' : ''}`} aria-label={`${a.itemLabel ?? a.item}: drag to ${a.targetLabel ?? a.target}`}
+            style={drag ? { transform: `translate(${drag.x}px, ${drag.y}px)`, transition: 'none', zIndex: 3 } : undefined}
+            onClick={() => setPicked(!picked)}
+            onPointerDown={(e) => { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); (e.currentTarget as HTMLElement).dataset.sx = String(e.clientX); (e.currentTarget as HTMLElement).dataset.sy = String(e.clientY); }}
+            onPointerMove={(e) => { const el = e.currentTarget as HTMLElement; if (!el.hasPointerCapture(e.pointerId)) return; setDrag({ x: e.clientX - Number(el.dataset.sx), y: e.clientY - Number(el.dataset.sy) }); }}
+            onPointerUp={(e) => { if (drag && overTarget(e.clientX, e.clientY)) finish(); setDrag(null); }}>
+            <span class="g-act-emoji">{a.item}</span>{a.itemLabel && <small>{a.itemLabel}</small>}
+          </button>
+        )}
+        <div ref={target} class={`g-act-target${picked ? ' ready' : ''}`} role="button" tabIndex={0} aria-label={a.targetLabel ?? a.target}
+          onClick={() => {
+            if (a.kind === 'drag' && picked) finish();
+            if (a.kind === 'tap' && !done) { const n = taps + 1; setTaps(n); fx.sfx('clap'); if (n >= (a.count ?? 1)) finish(); }
+          }}
+          onPointerDown={a.kind === 'hold' ? startHold : undefined} onPointerUp={a.kind === 'hold' ? stopHold : undefined} onPointerLeave={a.kind === 'hold' ? stopHold : undefined}>
+          {a.kind === 'hold' && <svg class="g-ring" viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" /><circle class="fill" cx="50" cy="50" r="44" style={{ strokeDashoffset: `${276 * (1 - progress)}` }} /></svg>}
+          <span class="g-act-emoji">{done && a.kind === 'drag' ? `${a.target}${a.item ?? ''}` : a.target}</span>
+          {a.targetLabel && <small>{a.targetLabel}</small>}
+          {a.kind === 'tap' && (a.count ?? 1) > 1 && <em>{taps}/{a.count}</em>}
+        </div>
+      </div>
+      <small class="muted">{a.kind === 'drag' ? 'Drag it over (or tap it, then the target)' : a.kind === 'hold' ? 'Press and hold' : 'Tap'}</small>
+    </div>
+  );
+}
+
 /**
  * Runs a Script: machine screens (ATM, ticket machines) or a conversation
  * (register, information desk), with conditions and effects from the data.
  */
-export function ScriptPanel({ script, lang, onClose }: { script: Script; lang: string; onClose: () => void }) {
+export function ScriptPanel({ script, lang, onClose, openForm }: { script: Script; lang: string; onClose: () => void; openForm?: (id: string) => void }) {
   const [screenId, setScreenId] = useState(script.start);
   const [pin, setPin] = useState('');
   const [log, setLog] = useState<LogLine[]>([]);
@@ -46,6 +96,11 @@ export function ScriptPanel({ script, lang, onClose }: { script: Script; lang: s
       <div class={conv ? 'g-conv' : 'g-screen'}>
         {screen.title && <p class="g-screen-t">{fill(screen.title, extra)}</p>}
         {screen.text && <p class={conv ? 'g-ask' : ''} dangerouslySetInnerHTML={{ __html: fill(screen.text, extra).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>') }} />}
+        {screen.action && <ActionWidget key={screenId} a={screen.action} onDone={() => {
+          const lines = run(screen.action!.effects, extra);
+          if (conv) setLog((l) => [...l, ...(screen.action!.done ? [{ who: 'note' as const, text: screen.action!.done }] : []), ...lines]);
+          go(screen.action!.next);
+        }} />}
         {screen.keypad && <>
           <div class="g-pin">{Array.from({ length: screen.keypad.digits }, (_, i) => <i key={i} class={pin.length > i ? 'on' : ''} />)}</div>
           <div class="g-keypad">{['1', '2', '3', '4', '5', '6', '7', '8', '9', '⌫', '0', 'OK'].map((k) => (
@@ -69,6 +124,7 @@ export function ScriptPanel({ script, lang, onClose }: { script: Script; lang: s
                 if (!conv) fx.sfx('beep');
                 const lines = run(o.effects, ex);
                 if (conv) setLog((l) => [...l, ...(o.t.startsWith('(') ? [] : [{ who: 'you' as const, text: o.sub ? `${o.t} (${o.sub})` : o.t }]), ...lines]);
+                if (o.form && openForm) { openForm(o.form); return; }
                 go(o.next);
               }}>
                 <span>{fill(o.t, extra)}</span>{o.sub && <small>{fill(o.sub, extra)}</small>}
@@ -77,6 +133,44 @@ export function ScriptPanel({ script, lang, onClose }: { script: Script; lang: s
           })}
         </div>
       </div>
+    </Shell>
+  );
+}
+
+/** A form to fill in, with your passport alongside. Wrong fields are explained. */
+export function FormPanel({ form, traveller, onClose }: { form: FormDef; traveller?: Traveller; onClose: () => void }) {
+  const [vals, setVals] = useState<Record<string, string>>({});
+  const [checked, setChecked] = useState(false);
+  const ok = (f: FormDef['fields'][number]) => (Array.isArray(f.answer) ? f.answer : [f.answer]).includes(vals[f.id] ?? '');
+  const wrong = form.fields.filter((f) => !ok(f));
+  return (
+    <Shell title={form.title} sub={form.local} tone="light" onClose={onClose}>
+      <p class="g-form-intro">{form.intro}</p>
+      {traveller && (
+        <div class="g-passport" aria-label="Your passport">
+          <b>PASSPORT</b>
+          <span>Name <i>{traveller.name}</i></span><span>Nationality <i>{traveller.nationality}</i></span>
+          <span>Passport no. <i>{traveller.passport}</i></span><span>Born <i>{traveller.born}</i> · {traveller.sex}</span>
+          <span>Flight <i>{traveller.flight}</i> from {traveller.from}</span><span>Staying <i>{traveller.stay}</i></span>
+          <span>Hotel <i>{traveller.hotel}</i></span><span>Address <i>{traveller.address}</i></span><span>Phone <i>{traveller.phone}</i></span>
+        </div>
+      )}
+      <div class="g-form">
+        {form.fields.map((f) => (
+          <div key={f.id} class={`g-field${checked && !ok(f) ? ' bad' : ''}`}>
+            <label>{f.label}{f.local && <span class="jp"> {f.local}</span>}</label>
+            <div class="g-opts">{f.options.map((o) => <button key={o} class={vals[f.id] === o ? 'on' : ''} onClick={() => { setVals({ ...vals, [f.id]: o }); fx.sfx('beep'); }}>{o}</button>)}</div>
+            {checked && !ok(f) && <small class="g-why">{f.why}</small>}
+          </div>
+        ))}
+      </div>
+      <div class="g-choices"><button class="g-choice" onClick={() => {
+        setChecked(true);
+        if (wrong.length) { fx.sfx('fail'); return; }
+        fx.sfx('ok');
+        run(form.done);
+        onClose();
+      }}><span>{checked && wrong.length ? `Fix ${wrong.length} field${wrong.length > 1 ? 's' : ''} and submit` : 'Submit'}</span></button></div>
     </Shell>
   );
 }

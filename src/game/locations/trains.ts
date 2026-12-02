@@ -9,7 +9,7 @@ import type { BoxDef, LocationDef, PropDef, SignDef } from '../types';
  * luggage space). The windows show the scenery passing; the displays show the
  * next station.
  */
-export type TrainStyle = 'jp-commuter' | 'shinkansen' | 'nyc-subway' | 'tube' | 'elizabeth' | 'hex' | 'arex-express' | 'arex-allstop' | 'seoul-metro' | 'airtrain';
+export type TrainStyle = 'coach' | 'nex' | 'skyliner' | 'jp-commuter' | 'shinkansen' | 'nyc-subway' | 'tube' | 'elizabeth' | 'hex' | 'arex-express' | 'arex-allstop' | 'seoul-metro' | 'airtrain';
 
 interface Spec {
   name: string; nameLocal?: string; length: number; width: number;
@@ -19,6 +19,9 @@ interface Spec {
 }
 
 const SPECS: Record<TrainStyle, Spec> = {
+  nex: { name: "Narita Express (N'EX)", nameLocal: '成田エクスプレス', length: 20, width: 3, seat: 0x991b1b, floor: 0x3f3f46, wall: 0xf4f4f5, accent: 0xdc2626, band: 0x111827, layout: 'rows22', doors: 1, sign: { text: 'Luggage racks', sub: 'Lock your suitcase in the rack', bg: '#991b1b' } },
+  skyliner: { name: 'Keisei Skyliner', nameLocal: 'スカイライナー', length: 20, width: 3, seat: 0x1e3a8a, floor: 0x52525b, wall: 0xf1f5f9, accent: 0x2563eb, band: 0x1e3a8a, layout: 'rows22', doors: 1 },
+  coach: { name: 'Airport Limousine Bus', nameLocal: 'リムジンバス', length: 11, width: 2.5, seat: 0x7c2d12, floor: 0x57534e, wall: 0xf5f5f4, accent: 0xf59e0b, band: 0xb45309, layout: 'rows22', doors: 1, sign: { text: 'Fasten your seat belt', sub: 'シートベルトをお締めください', bg: '#b45309' } },
   'jp-commuter': { name: 'Commuter train', nameLocal: '電車', length: 20, width: 3, seat: 0x9f1239, floor: 0x8d8f8c, wall: 0xeeeeea, accent: 0xf59e0b, band: 0xd6202b, layout: 'bench', straps: true, doors: 3, priority: 0x2563eb, sign: { text: 'Priority seats', sub: '優先席 · please give up your seat', bg: '#2563eb' } },
   shinkansen: { name: 'Shinkansen car', nameLocal: '新幹線', length: 24, width: 3.4, seat: 0x2f4a7a, floor: 0x7c8b97, wall: 0xf1f1ee, accent: 0xf59e0b, band: 0x1f4fa8, layout: 'rows32', doors: 1 },
   'nyc-subway': { name: 'Subway car', nameLocal: 'MTA', length: 18, width: 2.9, seat: 0x5b7fa6, floor: 0x6b6f72, wall: 0xdedfe0, accent: 0xee352e, band: 0x9ca3af, layout: 'bench', doors: 3, sign: { text: 'Courtesy counts', sub: 'Offer your seat to those in need', bg: '#334155' } },
