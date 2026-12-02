@@ -103,6 +103,7 @@ export function createEngine(container: HTMLElement, labelLayer: HTMLElement, ho
     return p.copy(lr).multiplyScalar(x).addScaledVector(lu, y).addScaledVector(lf, f);
   };
   const groundColor = new THREE.Color(GROUND), skyColor = new THREE.Color(SKY);
+  let rideFog: THREE.Fog | null = null;
   const selRing = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xe2483d, transparent: true, depthWrite: false }));
   selRing.visible = false;
   selRing.renderOrder = 8;
@@ -289,7 +290,12 @@ export function createEngine(container: HTMLElement, labelLayer: HTMLElement, ho
       labels?.setHover(h?.id ?? null);
       hoverQueued = null;
     }
-    renderer.render(scene, riding ? rider.camera : camera);
+    // Until a train is found, keep showing the map (no camera parked in the ground).
+    const rideCam = riding && rider.following;
+    // Ride sky and fog only once the camera is following a train.
+    scene.fog = rideCam ? rideFog : null;
+    scene.background = rideCam ? skyColor : groundColor;
+    renderer.render(scene, rideCam ? rider.camera : camera);
     stats.frames++;
     stats.work += performance.now() - workStart;
     const sinceMs = performance.now() - stats.since;
@@ -303,7 +309,7 @@ export function createEngine(container: HTMLElement, labelLayer: HTMLElement, ho
     const camMoved = Math.abs(camKey - lastCamKey) > 1e-4;
     lastCamKey = camKey;
     if (labels && (camMoved ? frameNo % 2 === 0 : frameNo % 15 === 0)) {
-      if (riding) labels.update(rider.camera, container.clientWidth, container.clientHeight, 99, rider.view === 'aerial' ? 600 : 320);
+      if (rideCam) labels.update(rider.camera, container.clientWidth, container.clientHeight, 99, rider.view === 'aerial' ? 600 : 320);
       else labels.update(camera, container.clientWidth, container.clientHeight, camera.zoom);
     }
     frameNo++;
@@ -397,8 +403,7 @@ export function createEngine(container: HTMLElement, labelLayer: HTMLElement, ho
         controls.enabled = false;
         transit?.setWorldScale(true);
         terrain?.setWorldScale(true);
-        scene.background = skyColor;
-        scene.fog = new THREE.Fog(SKY, 260, 1500);
+        rideFog = new THREE.Fog(SKY, 260, 1500);
         selRing.visible = false;
         rider.setOcclusion((a, b) => Math.min(procHeights?.clearFraction(a, b) ?? 1, realBuildings?.heights?.clearFraction(a, b) ?? 1));
       } else if (!req && was) {

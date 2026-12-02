@@ -24,6 +24,8 @@ export const liveMode = signal(true);
 const tick = signal(Date.now());
 
 export const rtAvailable = computed(() => !!rtStatus.value?.available);
+/** The city has no live feed at all (as opposed to the server being unreachable). */
+export const noLiveFeed = computed(() => rtStatus.value?.available === false);
 
 /** Live payload, only while fresh (never shown past dct:valid). */
 export const freshTrains = computed(() => {
@@ -114,6 +116,7 @@ effect(() => {
     .then((s) => {
       if (stopped) return;
       rtStatus.value = s;
+      if (!s.available) return; // no live feed for this city: nothing to poll
       pollAlerts();
       timers.push(window.setInterval(pollAlerts, 60_000));
       if (live) {

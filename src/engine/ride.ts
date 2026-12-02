@@ -148,6 +148,8 @@ export class RideController {
   }
 
   get active() { return !!this.req; }
+  /** A train has been found and the camera is following it. */
+  get following() { return !!this.req && this.last.init; }
 
   start(req: RideRequest | null) {
     this.req = req;

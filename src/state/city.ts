@@ -24,7 +24,9 @@ interface ExtraNetwork {
 async function loadExtra(id: string, timeoutMs: number): Promise<ExtraNetwork | null> {
   try {
     const res = await fetch(`/api/rt/${id}/network`, { signal: AbortSignal.timeout(timeoutMs) });
-    return res.ok ? ((await res.json()) as ExtraNetwork) : null;
+    if (!res.ok) return null;
+    const x = (await res.json()) as ExtraNetwork & { loading?: boolean };
+    return x.lines?.length ? x : null;
   } catch { return null; }
 }
 

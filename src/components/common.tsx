@@ -11,6 +11,7 @@ export const yen = (n: number) => {
   const cur = cityPack.value?.meta.currency ?? 'JPY';
   if (cur === 'USD') return `$${(n / 100).toFixed(2)}`;
   if (cur === 'GBP') return `£${(n / 100).toFixed(2)}`;
+  if (cur === 'KRW') return `₩${Math.round(n).toLocaleString('en-US')}`;
   return `¥${Math.round(n).toLocaleString('en-US')}`;
 };
 export const mins = (sec: number) => `${Math.max(1, Math.round(sec / 60))} min`;

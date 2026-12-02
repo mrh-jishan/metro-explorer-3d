@@ -1,5 +1,5 @@
 import { formatClock, inService, PERIOD_LABEL } from '../sim/network';
-import { freshTrains, liveMode, rtAvailable, rtStatus } from '../state/realtime';
+import { freshTrains, liveMode, noLiveFeed, rtAvailable, rtStatus } from '../state/realtime';
 import { goLive, goSimulated, period, setSimTime, simMinute, simPaused, simSpeed, SPEEDS } from '../state/sim';
 import { href, layers, type Layers } from '../state/ui';
 
@@ -28,7 +28,7 @@ export function TimeBar() {
         <div class="tb-live">
           {fresh
             ? <><b>Real trains</b> on {fresh.liveLines.length} lines<small>Data as of {hhmm(fresh.date)} · others simulated</small></>
-            : rtAvailable.value ? <><b>Waiting for live data</b><small>Trains simulated meanwhile</small></> : <><b>Simulated trains</b><small>No live feed for this city</small></>}
+            : rtAvailable.value ? <><b>Waiting for live data</b><small>Trains simulated meanwhile</small></> : <><b>Simulated trains</b><small>{noLiveFeed.value ? 'No live feed for this city' : 'Realtime server offline'}</small></>}
         </div>
       ) : (
         <>

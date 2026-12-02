@@ -108,12 +108,17 @@ const server = createServer(async (req, res) => {
         case 'alerts': return json(res, 200, { date: '', alerts: [] });
         case 'departures': return json(res, 200, { ...(await mta.departures(decodeURIComponent(arg ?? ''))), staticFetchedAt: '' }, 15);
         case 'buses': return json(res, 200, { date: '', valid: '', buses: [] });
-        case 'network': return json(res, 404, { error: 'no extra network' });
+        case 'network': return json(res, 200, { fetchedAt: '', operators: [], lines: [], stations: [] }, 600);
       }
     } catch (e) { return json(res, 502, { error: (e as Error).message }); }
   }
   const city = cities.get(cityId);
-  if (!city) return json(res, 404, { error: `no realtime data for ${cityId}` });
+  if (!city) {
+    // A city without a live feed: answer cleanly so the app simply simulates.
+    if (action === 'status') return json(res, 200, { available: false, keyConfigured: false, feeds: [], lineColors: {}, staticFetchedAt: '', contactEmail: CONFIG.contactEmail }, 300);
+    if (action === 'network') return json(res, 200, { fetchedAt: '', operators: [], lines: [], stations: [] }, 600);
+    return json(res, 404, { error: `no realtime data for ${cityId}` });
+  }
   try {
     switch (action) {
       case 'status':
@@ -132,7 +137,7 @@ const server = createServer(async (req, res) => {
       }
       case 'network': {
         const extra = extraNetwork(cityId);
-        return extra ? json(res, 200, extra, 600) : json(res, 503, { error: 'bus network still loading' });
+        return extra ? json(res, 200, extra, 600) : json(res, 200, { fetchedAt: '', operators: [], lines: [], stations: [], loading: true });
       }
       case 'buses': {
         const all = await Promise.all((busNets.get(cityId) ?? []).map((b) => b.live().catch(() => null)));
