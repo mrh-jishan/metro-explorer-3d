@@ -47,7 +47,7 @@ export function About() {
             </tbody>
           </table>
         ) : <p class="muted">Realtime server not reachable: everything is simulated.</p>}
-        <p class="muted small">Timetables and station data obtained {fmt(st?.staticFetchedAt)}, refreshed daily. Live positions refresh every 30 seconds and are never shown after they expire. Lines without live data use a simulation based on typical service intervals. English service-status texts for standard messages are written by us, not machine-translated; other messages are shown in the operator's original Japanese.</p>
+        <p class="muted small">Timetables and station data obtained {fmt(st?.staticFetchedAt)}, refreshed daily. Live positions are pushed as soon as they change and are never shown after they expire. Lines without live data use a simulation based on typical service intervals. English service-status texts for standard messages are written by us, not machine-translated; other messages are shown in the operator's original Japanese.</p>
       </section>
       </>}
 
@@ -58,7 +58,11 @@ export function About() {
 
       <section class="about-block">
         <h2>3D buildings</h2>
-        <p>Close-up buildings: 3D city models from <a href="https://www.mlit.go.jp/plateau/" target="_blank" rel="noreferrer">Project PLATEAU</a> (Ministry of Land, Infrastructure, Transport and Tourism), processed for display (3D都市モデル（Project PLATEAU）国土交通省 を加工して作成). Buildings far from the camera are generated for illustration.</p>
+        {pack?.footprints?.source === 'nyc'
+          ? <p>Close-up buildings: footprints and roof heights from <a href="https://data.cityofnewyork.us/" target="_blank" rel="noreferrer">NYC Open Data</a> (Building Footprints, City of New York). Buildings far from the camera are generated for illustration.</p>
+          : pack?.footprints
+            ? <p>Close-up buildings: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a> (ODbL), served as map tiles by <a href="https://openfreemap.org" target="_blank" rel="noreferrer">OpenFreeMap</a> / <a href="https://openmaptiles.org" target="_blank" rel="noreferrer">OpenMapTiles</a>. Heights come from OpenStreetMap tags where mapped and are estimated elsewhere. Buildings far from the camera are generated for illustration.</p>
+            : <p>Close-up buildings: 3D city models from <a href="https://www.mlit.go.jp/plateau/" target="_blank" rel="noreferrer">Project PLATEAU</a> (Ministry of Land, Infrastructure, Transport and Tourism), processed for display (3D都市モデル（Project PLATEAU）国土交通省 を加工して作成). Buildings far from the camera are generated for illustration.</p>}
       </section>
 
       <section class="about-block">

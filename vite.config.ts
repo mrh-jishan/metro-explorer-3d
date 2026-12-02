@@ -11,9 +11,22 @@ function apiProxy(target = process.env.API_URL ?? 'http://localhost:8787'): Plug
   const handle: Connect.NextHandleFunction = async (req, res, next) => {
     if (!req.url?.startsWith('/api/')) return next();
     try {
-      const r = await fetch(target + req.url, { headers: { accept: req.headers.accept ?? '*/*' }, signal: AbortSignal.timeout(30_000) });
+      const stream = (req.headers.accept ?? '').includes('text/event-stream');
+      const ctrl = new AbortController();
+      req.on('close', () => ctrl.abort());
+      const timer = stream ? null : setTimeout(() => ctrl.abort(), 30_000);
+      const r = await fetch(target + req.url, { method: req.method, headers: { accept: req.headers.accept ?? '*/*' }, signal: ctrl.signal });
+      if (timer) clearTimeout(timer);
       res.statusCode = r.status;
       r.headers.forEach((v, k) => { if (!['content-encoding', 'content-length', 'transfer-encoding', 'connection'].includes(k)) res.setHeader(k, v); });
+      if (stream && r.body) {
+        // Server-Sent Events: forward each chunk as it arrives (no buffering).
+        res.flushHeaders?.();
+        const reader = r.body.getReader();
+        try { for (;;) { const { done, value } = await reader.read(); if (done) break; res.write(value); } } catch { /* viewer left */ }
+        res.end();
+        return;
+      }
       res.end(Buffer.from(await r.arrayBuffer()));
     } catch {
       if (Date.now() - lastWarn > 60_000) {

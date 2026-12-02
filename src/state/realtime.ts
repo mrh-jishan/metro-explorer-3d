@@ -54,6 +54,10 @@ export const liveLines = computed<ReadonlySet<string>>(() => {
   return s;
 });
 export const busLineIds = signal<string[]>([]);
+/** Lines currently on screen (set by the map); the push stream only carries these. null = all. */
+export const viewLines = signal<ReadonlySet<string> | null>(null);
+/** How live data arrives: 'push' (Server-Sent Events) or 'poll' (fallback). */
+export const rtTransport = signal<'push' | 'poll' | null>(null);
 export const timetableLines = computed<ReadonlySet<string>>(() => new Set((rtStatus.value?.feeds ?? []).filter((f) => f.timetable).flatMap((f) => f.lines)));
 export const alertsByLine = computed(() => {
   const m = new Map<string, Alert>();
@@ -112,17 +116,22 @@ effect(() => {
     try { const a = await getJson<{ date: string; alerts: Alert[] }>(`/api/rt/${city}/alerts`); if (!stopped) rtAlerts.value = a; } catch { /* optional */ }
   };
   let busFailures = 0;
+  const startPolling = () => {
+    rtTransport.value = 'poll';
+    pollAlerts();
+    timers.push(window.setInterval(pollAlerts, 60_000));
+    if (live) {
+      pollTrains(); pollBuses();
+      timers.push(window.setInterval(pollTrains, 30_000));
+    }
+  };
   const connect = (attempt: number) => getJson<RtStatus>(`/api/rt/${city}/status`)
     .then((s) => {
       if (stopped) return;
       rtStatus.value = s;
       if (!s.available) return; // no live feed for this city: nothing to poll
-      pollAlerts();
-      timers.push(window.setInterval(pollAlerts, 60_000));
-      if (live) {
-        pollTrains(); pollBuses();
-        timers.push(window.setInterval(pollTrains, 30_000));
-      }
+      if (live && typeof EventSource !== 'undefined') openStream(city, () => stopped, startPolling, (close) => streamClosers.push(close));
+      else startPolling();
     })
     .catch(() => {
       if (stopped) return;
@@ -130,9 +139,71 @@ effect(() => {
       // Realtime server offline: keep simulating, and check again later.
       timers.push(window.setTimeout(() => connect(attempt + 1), Math.min(60_000, 10_000 * (attempt + 1))));
     });
+  const streamClosers: (() => void)[] = [];
   connect(0);
   timers.push(window.setInterval(() => (tick.value = Date.now()), 2_000));
-  return () => { stopped = true; };
+  return () => { stopped = true; streamClosers.forEach((c) => c()); streamId = null; rtTransport.value = null; };
+});
+
+// ---------------------------------------------------------------- push stream
+
+interface Delta { date: string; valid: string; liveLines: string[]; full: boolean; upsert: LiveTrain[]; remove: string[] }
+let streamId: string | null = null;
+let streamCity = '';
+
+/**
+ * Server-Sent Events: the server pushes only what changed, only for the lines
+ * on screen. Falls back to polling if the stream can't be opened.
+ */
+function openStream(city: string, stopped: () => boolean, fallback: () => void, onClose: (c: () => void) => void) {
+  const es = new EventSource(`/api/rt/${city}/stream`);
+  onClose(() => es.close());
+  let opened = false;
+  const maps = { trains: new Map<string, LiveTrain>(), buses: new Map<string, LiveTrain>() };
+  const apply = (kind: 'trains' | 'buses', d: Delta) => {
+    const m = maps[kind];
+    if (d.full) m.clear();
+    for (const id of d.remove) m.delete(id);
+    for (const v of d.upsert) m.set(v.id, v);
+    // Each event carries the snapshot's validity: every vehicle we hold is valid until then.
+    const trains = [...m.values()].map((v) => ({ ...v, valid: d.valid }));
+    const payload: TrainsPayload = { date: d.date, valid: d.valid, trains, liveLines: d.liveLines, receivedAt: Date.now() };
+    if (kind === 'trains') rtTrains.value = payload;
+    else if (trains.length) rtBuses.value = payload;
+  };
+  es.addEventListener('hello', (e) => {
+    opened = true;
+    rtTransport.value = 'push';
+    streamId = (JSON.parse((e as MessageEvent).data) as { id: string }).id;
+    streamCity = city;
+    lastSentLines = '';
+    sendViewLines();
+  });
+  es.addEventListener('trains', (e) => { if (!stopped()) apply('trains', JSON.parse((e as MessageEvent).data)); });
+  es.addEventListener('buses', (e) => { if (!stopped()) apply('buses', JSON.parse((e as MessageEvent).data)); });
+  es.addEventListener('alerts', (e) => { if (!stopped()) rtAlerts.value = JSON.parse((e as MessageEvent).data); });
+  es.onerror = () => {
+    // Never connected (no streaming through this host): poll instead.
+    // Once connected, EventSource reconnects by itself and we resubscribe on 'hello'.
+    if (!opened && !stopped()) { es.close(); fallback(); }
+  };
+}
+
+let lastSentLines = '';
+let sendTimer = 0;
+function sendViewLines() {
+  if (!streamId) return;
+  const v = viewLines.peek();
+  const key = v ? [...v].sort().join(',') : '*';
+  if (key === lastSentLines) return;
+  lastSentLines = key;
+  fetch(`/api/rt/${streamCity}/stream/${streamId}?lines=${encodeURIComponent(key)}`, { method: 'POST' }).catch(() => { lastSentLines = ''; });
+}
+// Tell the server which lines are on screen (at most every 500 ms while the view moves).
+effect(() => {
+  viewLines.value;
+  clearTimeout(sendTimer);
+  sendTimer = window.setTimeout(sendViewLines, 500);
 });
 
 // Official line colours from the operator (ODPT guideline 4: don't modify them).

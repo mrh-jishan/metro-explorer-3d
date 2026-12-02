@@ -43,6 +43,8 @@ export interface Engine {
   setViewOffset(px: number): void;
   overview(autoRotate?: boolean): void;
   zoomBy(f: number): void;
+  /** Ground area on screen (world units): centre and radius. Used to stream only visible lines. */
+  viewArea(): { x: number; z: number; r: number };
   /** Board a train (or the next train at a station); null leaves ride mode. */
   ride(req: RideRequest | null): void;
   setRideView(v: RideView): void;
@@ -427,6 +429,16 @@ export function createEngine(container: HTMLElement, labelLayer: HTMLElement, ho
       }
     },
     setRideView(v) { rider.view = v; rider.yaw = rider.pitch = 0; },
+    viewArea() {
+      if (rider.active && rider.following) {
+        // Riding: a few km around the train (the camera never sees much further).
+        return { x: rider.camera.position.x, z: rider.camera.position.z, r: 450 };
+      }
+      const aspect = renderer.domElement.clientWidth / Math.max(1, renderer.domElement.clientHeight);
+      // Half the visible height at this zoom, widened for the aspect ratio and the tilted view.
+      const r = (VIEW / 2 / camera.zoom) * Math.hypot(aspect, 1) * 1.4;
+      return { x: controls.target.x, z: controls.target.z, r };
+    },
     zoomBy(f) {
       controls.autoRotate = false;
       fly = { t0: performance.now(), dur: 300, fromT: controls.target.clone(), toT: controls.target.clone(), fromZ: camera.zoom, toZ: Math.min(controls.maxZoom, Math.max(controls.minZoom, camera.zoom * f)) };

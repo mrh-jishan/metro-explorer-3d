@@ -17,6 +17,7 @@ import { geocode } from './geocode.ts';
 import { MtaCity } from './mta.ts';
 import { TflCity } from './tfl.ts';
 import { buildingTile } from './buildings.ts';
+import { hubFor, type HubSource, type Vehicle } from './stream.ts';
 
 const cities = new Map<string, OdptCity>();
 const mtaCities = new Map<string, MtaCity>();
@@ -108,6 +109,17 @@ const server = createServer(async (req, res) => {
     if (!vb) return json(res, 404, { error: 'unknown city' });
     try { return json(res, 200, { results: await geocode(q, vb) }, 3600); } catch (e) { return json(res, 502, { error: (e as Error).message }); }
   }
+  // Push delivery (Server-Sent Events): GET opens, POST .../stream/<id>?lines= sets the viewer's lines.
+  if (action === 'stream') {
+    const src = streamSource(cityId);
+    if (!src) return json(res, 404, { error: `no realtime data for ${cityId}` });
+    const hub = hubFor(cityId, () => src);
+    if (req.method === 'POST' && arg) {
+      const l = url.searchParams.get('lines');
+      return hub.setLines(arg, l === null || l === '*' ? null : l.split(',').filter(Boolean).slice(0, 2000)) ? json(res, 200, { ok: true }) : json(res, 404, { error: 'unknown stream' });
+    }
+    return hub.open(req, res);
+  }
   // New York: MTA GTFS-realtime (live positions + predicted arrivals).
   const mta = mtaCities.get(cityId);
   if (mta) {
@@ -176,6 +188,24 @@ const server = createServer(async (req, res) => {
     return json(res, 502, { error: (e as Error).message });
   }
 });
+
+/** What a city's push stream carries (same data as the polling endpoints). */
+function streamSource(cityId: string): HubSource | null {
+  const asSnap = (p: { date: string; valid: string; trains: unknown[] }) => ({ date: p.date, valid: p.valid, items: p.trains as Vehicle[] });
+  const mta = mtaCities.get(cityId);
+  if (mta) return { trains: async () => asSnap(await mta.trains()) };
+  const city = cities.get(cityId);
+  if (!city) return null;
+  const buses = busNets.get(cityId) ?? [];
+  return {
+    trains: async () => asSnap(await city.trains()),
+    buses: buses.length ? async () => {
+      const all = (await Promise.all(buses.map((b) => b.live().catch(() => null)))).filter((x) => !!x);
+      return { date: all.map((x) => x.date).sort().at(-1) ?? '', valid: all.map((x) => x.valid).filter(Boolean).sort()[0] ?? '', items: all.flatMap((x) => x.buses) as unknown as Vehicle[] };
+    } : undefined,
+    alerts: () => city.alerts(),
+  };
+}
 
 server.listen(CONFIG.port, () => {
   console.log(`Metro Explorer server on http://localhost:${CONFIG.port}`);

@@ -1,36 +1,100 @@
 # Metro Explorer 3D
 
-Real-geography 3D metro systems with live timetables, a journey planner, road
-traffic and interactive lessons for first-time visitors. Tokyo ships first; the
-engine is city-agnostic.
+Real-geography 3D metro systems for six cities, with live trains where the
+operator publishes them, timetables, a journey planner, ride mode, road traffic,
+real 3D buildings and interactive lessons for first-time visitors.
+
+| City | Lines | Live data | Real 3D buildings | Currency |
+|---|---|---|---|---|
+| Tokyo | 28 rail + Toei Bus | ODPT (Toei; Tokyo Metro with a key) | PLATEAU (MLIT) | ¥ |
+| Osaka | subway, JR, private lines | simulated | PLATEAU | ¥ |
+| Kyoto | 10 (subway, JR, Hankyu, Randen, Eizan, Kintetsu) | simulated | PLATEAU | ¥ |
+| New York | subway | MTA GTFS-realtime (no key) | NYC Open Data footprints | $ |
+| London | Tube + Elizabeth line | TfL Unified API (no key) | OpenStreetMap | £ |
+| Seoul | lines 1–9 | simulated | OpenStreetMap | ₩ |
+
+The engine is city-agnostic: a city is a data pack (see "Adding a city").
 
 ```bash
 npm install
-cp .env.example .env        # add ODPT_KEY and CONTACT_EMAIL
-npm run dev                 # app on http://localhost:5173 + realtime API on :8787
-npm run build               # typecheck app + server, production build
+cp .env.example .env        # optional: ODPT_KEY (Tokyo Metro), CONTACT_EMAIL
+npm run dev                 # app on http://localhost:5173 + API on :8787
+npm run build               # typecheck app, server and scripts; production build
 npm start                   # production: serves dist/ and /api from one Node process
-npm run import:city tokyo   # re-import rail/terrain data from OpenStreetMap
+npm run import:city <id>    # re-import rail/terrain data from OpenStreetMap
 npm run check:planner       # sanity-check journeys against known routes
+npm run check:collisions    # audit: trains of different lines must never overlap
 ```
 
 ## What's in the 3D city
 
-- **Rail:** 28 lines from OpenStreetMap with real geometry. Tunnel and viaduct
-  sections come from OSM tags, so subways ride through tunnels with lit
-  underground stations, and elevated lines run on viaducts.
-- **Buses:** Toei Bus (278 routes, 3,000+ stops, live positions) from ODPT,
-  served at runtime by `server/odpt/bus.ts`. Buses join the planner through
-  walking links between stops and stations.
-- **Buildings:** close up, real 3D buildings stream from PLATEAU (MLIT) 3D Tiles
-  (`src/engine/layers/realBuildings.ts`, ward list in
-  `src/cities/tokyo/plateau.json`, regenerate with `node scripts/plateau-catalog.ts tokyo`).
-  Each building is grounded onto the flat map. Far away, procedural buildings.
-- **Vehicles:** articulated trains (each car follows the track between its
-  bogies), Shinkansen with noses, buses, and road traffic (sedans, taxis, vans)
-  driving on the left in lanes (`src/engine/models.ts`).
+- **Rail:** lines from OpenStreetMap with real geometry. Tunnel and viaduct
+  sections come from OSM tags: subways run through tunnels (pillars, lamps,
+  cable trays, lit stations with platforms and people), elevated lines on
+  viaducts. Parallel lines get their own lanes and pass over or under each
+  other on flyovers, so trains never overlap (`npm run check:collisions`).
+- **Buses:** Toei Bus in Tokyo (278 routes, 3,000+ stops, live positions) from
+  ODPT. Buses join the planner through walking links between stops and stations.
+- **Buildings:** close up, real 3D buildings replace the generated city:
+  - Tokyo, Osaka, Kyoto: PLATEAU 3D Tiles (`src/engine/layers/realBuildings.ts`,
+    ward lists in `src/cities/<id>/plateau.json`, `node scripts/plateau-catalog.ts <id>`).
+    Each tile is grounded in a worker before it is shown, so tiles never blink.
+  - New York, London, Seoul: footprints streamed at runtime as map tiles from
+    our server (`/api/buildings/<source>/<x>/<y>`, `server/buildings.ts`), which
+    fetches NYC Open Data or OpenStreetMap on demand, keeps only buildings,
+    clips and packs them, and caches the result. Extruded in a worker.
+- **Vehicles:** articulated trains in operator liveries with LED destination
+  displays, Shinkansen with noses, buses, and road traffic in lanes
+  (`src/engine/models.ts`).
 - **Planner:** several options per trip, labelled Fastest / Cheapest / Fewest
-  transfers, including parallel lines (`planOptions` in `src/sim/planner.ts`).
+  transfers, including through services (`planOptions` in `src/sim/planner.ts`).
+- **Lessons:** missions per city (IC cards, OMNY, contactless and fare caps,
+  T-money, etiquette, airport transfers, buses) and station guides.
+
+## Live data
+
+`server/` is a small Node server. API keys never reach the browser, and only
+processed slices are served, never raw datasets.
+
+| Source | City | Without key | With key |
+|---|---|---|---|
+| ODPT (Toei) | Tokyo | live trains, buses, status, timetables | same |
+| ODPT (Tokyo Metro) | Tokyo | none | timetables, status; live trains if published (`ODPT_KEY`) |
+| ODPT (JR East, Keikyū) | Tokyo | not used: live data is Challenge-licence only | |
+| MTA GTFS-realtime | New York | live trains, arrivals | |
+| TfL Unified API | London | live arrivals (Tube, Elizabeth line) | |
+
+Cities and lines without live data are simulated from per-direction timetable
+profiles and labelled "Simulated" / "est." in the UI.
+
+### Push delivery
+
+Live vehicles arrive over **Server-Sent Events** (`server/stream.ts`):
+
+- `GET /api/rt/:city/stream` opens the stream. One upstream loop per city is
+  shared by every viewer and runs only while someone is connected.
+- Each viewer receives only **what changed** (vehicles added, changed, removed)
+  and only for the **lines on screen**: the map reports them with
+  `POST /api/rt/:city/stream/:id?lines=a,b`.
+- Alerts are pushed too. If a stream can't be opened, the app falls back to
+  polling `/trains`, `/buses` and `/alerts`.
+
+Request/response endpoints: `/api/rt/:city/status`, `/network`,
+`/departures/:station`, `/geocode?q=`, and `/api/buildings/...`.
+
+ODPT developer guideline compliance: data timestamps (`dc:date`) shown, expired
+data never displayed, timetable fetch dates, official line colours, and the
+attribution, disclaimer and contact address (`CONTACT_EMAIL`) on the Data page.
+
+## Ride mode
+
+Board any train: click it on the map, use **Ride ▸** on a departure board,
+**Ride** on a line page, or **Ride this journey** in the planner (transfers
+happen automatically). Views: Cab, Chase, Aerial (drag to look around). The HUD
+shows speed, next station, upcoming stops and places on your left and right.
+Lines with live data ride the real train. The camera is locked to the train, so
+uneven frame times never shake the view. Code: `src/engine/ride.ts`,
+`src/state/ride.ts`, `src/components/RideHud.tsx`.
 
 ## Search
 
@@ -40,56 +104,19 @@ destinations locally, and any other place through `/api/rt/:city/geocode`
 
 ## Performance
 
-Measured with the FPS overlay (click it for details). Key techniques: ride
-geometry merged by material, shared range-limited instance buffers for all
-vehicles, shadows only from vehicles, distance culling of vehicles and track,
-single-block trains when zoomed out, label updates only on camera movement,
-a building height grid for camera occlusion, and adaptive resolution that
-holds 60 fps.
-
-## Ride mode
-
-Board any train and travel with it through the city: click a train on the map,
-use **Ride ▸** on a departure board, **Ride** on a line page, or **Ride this
-journey** in the planner (transfers happen automatically). Views: Cab, Chase,
-Aerial (drag to look around). The HUD shows speed, next station, upcoming stops
-and destinations passing on your left and right. Lines with ODPT live data ride
-the real train at real speed; other lines ride the simulated timetable (1× by
-default, time-lapse available). Code: `src/engine/ride.ts`, `src/state/ride.ts`,
-`src/components/RideHud.tsx`.
-
-## Real-time data (ODPT)
-
-`server/` is a small Node server that proxies the
-[Public Transportation Open Data Center](https://developer.odpt.org) API. The
-key never reaches the browser, and only processed slices are served
-(never full raw datasets), as the Basic License requires.
-
-| Operator | Without key | With `ODPT_KEY` |
-|---|---|---|
-| Toei Subway (A, I, S, E) | live trains, status, timetables (public API) | same |
-| Tokyo Metro (9 lines) | none | timetables, status; live trains if published |
-| JR East, Keikyū | none | not used: live data is Challenge-licence only |
-
-Endpoints: `/api/rt/:city/status`, `/trains` (cached until `dct:valid`, max 30 s),
-`/alerts`, `/departures/:station`. Lines without live data stay simulated and are
-labelled "est." / "Simulated" in the UI. Static data is cached in
-`data-cache/odpt-runtime/` and refreshed daily.
-
-ODPT developer guideline compliance built in: data timestamps (`dc:date`) shown
-in the time bar and alerts, expired data never displayed, fetch date for
-timetables, official line colours applied at runtime, and the attribution,
-disclaimer and contact address on the Data page (`CONTACT_EMAIL`).
-
-**Stack:** Vite · Preact · `@preact/signals` · TypeScript (strict) · Three.js
+Target: 60 fps at full resolution (the FPS readout sits bottom right; click it
+for details). Ride geometry is merged by material, all vehicles share
+range-limited instance buffers, tunnel furniture is instanced, vehicles and
+track are distance-culled, building tiles load only around the camera and are
+built in workers, and labels update only when the camera moves.
 
 ## Architecture
 
 ```
 src/
-  core/          shared types (CityPack, LineMeta, Destination…) and the lat/lon → metres projection
+  core/          shared types (CityPack, LineMeta, Destination…) and projection
   cities/        one folder per city + index.ts registry (lazy-loaded packs)
-    tokyo/
+    <id>/
       source.ts        import bbox and centre
       lines.ts         one OSM relation per line + colours, operators, fares, headways
       network.json     generated: track geometry, stop chainage, stations
@@ -97,24 +124,21 @@ src/
       destinations.ts  major destinations with real coordinates and 3D designs
       missions.ts      interactive lessons
       costs.ts         travel cost guide
-  server/        realtime API (ODPT adapter, Japanese holiday calendar, static file server)
-  sim/           pure TypeScript, no rendering
-    network.ts       per-direction timetable profiles, train positions, departures, fares
-    planner.ts       Dijkstra journey planner (waits, transfers, fares)
-  state/         @preact/signals stores: city, sim clock, routing/selection/layers, progress
+  sim/           pure TypeScript, no rendering: timetables, planner, dispatcher
+  state/         @preact/signals stores: city, sim clock, realtime, ride, UI
   engine/        Three.js renderer, knows nothing about Preact
     engine.ts        camera, controls, picking, frame loop, public API
-    archetypes.ts    reusable destination designs (lattice-tower, temple-complex, …)
-    layers/          terrain, transit, buildings (procedural), traffic, destinations, labels
+    track.ts         ride geometry: tunnels, viaducts, stations, lanes, flyovers
+    layers/          terrain, transit, buildings, real buildings, traffic, labels
   components/    Preact UI, reads signals directly
-  missions/      mission runner and step simulators
-scripts/import-osm.ts   OpenStreetMap → city pack importer
+server/          API: ODPT, MTA, TfL adapters, push stream, building tiles, geocoding
+scripts/         OSM importer, PLATEAU catalogue, stop lists, checks
 ```
 
 Data flows in one direction: **city pack → `network` (computed signal) →
 engine + UI**. `MapView` binds signals to the engine API with
 `useSignalEffect`. The sim clock advances every frame but only publishes
-`simMinute`, so UI clocks re-render once per simulated minute rather than at 60 fps.
+`simMinute`, so UI clocks re-render once per simulated minute.
 
 ## Adding a city
 
@@ -122,15 +146,20 @@ engine + UI**. `MapView` binds signals to the engine API with
 2. `src/cities/<id>/lines.ts`: operators with fare bands; one entry per line with
    its OSM route relation id (find ids at overpass-turbo.eu), colour, headways and speed.
 3. `npm run import:city <id>` writes `network.json` and `terrain.json`.
-4. Add `destinations.ts` (archetype + params per place), `missions.ts`, `costs.ts`, `index.ts`.
+4. Add `destinations.ts`, `missions.ts`, `costs.ts` and `index.ts`
+   (set `footprints` for real buildings outside Japan).
 5. Register the loader in `src/cities/index.ts` and set `available: true`.
+6. Optional live data: an adapter in `server/` and an entry in `streamSource()`.
 
 Buildings, traffic, labels, the timetable and the planner all work from the
 generated data with no per-city code.
 
 ## Data
 
-Rail and map data © OpenStreetMap contributors, ODbL. 3D buildings:
-3D都市モデル（Project PLATEAU）国土交通省, processed for display. Transit data:
-Public Transportation Open Data Center (ODPT). Fares, headways and
-prices are approximate and marked "≈" in the UI.
+Rail, map and London/Seoul building data © OpenStreetMap contributors, ODbL
+(building tiles via OpenFreeMap / OpenMapTiles). 3D buildings in Japan:
+3D都市モデル（Project PLATEAU）国土交通省, processed for display. New York
+buildings: NYC Open Data, Building Footprints. Transit data: Public
+Transportation Open Data Center (ODPT), MTA, Transport for London (powered by
+TfL Open Data). Fares, headways and prices are approximate and marked "≈" in
+the UI.

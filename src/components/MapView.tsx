@@ -1,10 +1,11 @@
 import { useSignalEffect } from '@preact/signals';
 import { useEffect, useRef } from 'preact/hooks';
 import { createEngine, type Engine } from '../engine/engine';
+import { M } from '../engine/util';
 import { liveTrainStates } from '../sim/live';
 import type { TrainState } from '../sim/network';
 import { cityPack, network } from '../state/city';
-import { busLineIds, freshBuses, freshTrains, liveLines } from '../state/realtime';
+import { busLineIds, freshBuses, freshTrains, liveLines, viewLines } from '../state/realtime';
 import { advanceSim, period, simTime } from '../state/sim';
 import { baseRoute, go, hiddenLines, hoveredLine, journey, layers, mapCommand, perfStats, selection } from '../state/ui';
 import { rideInfo, rideRequest, rideView, startRide } from '../state/ride';
@@ -37,7 +38,26 @@ export function MapView({ wide }: { wide: boolean }) {
       },
     });
     engine.current = e;
-    return () => { e.dispose(); engine.current = null; };
+    // Every second: which lines have a stop on screen (the push stream sends only those).
+    const viewTimer = window.setInterval(() => {
+      const net = network.peek();
+      if (!net || !engine.current) return;
+      const a = engine.current.viewArea();
+      const r2 = a.r * a.r;
+      const on = new Set<string>();
+      for (const l of net.lines) {
+        for (const st of l.net.stops) {
+          const s = net.station[st.station];
+          if (s && (s.pos[0] * M - a.x) ** 2 + (s.pos[1] * M - a.z) ** 2 < r2) { on.add(l.id); break; }
+        }
+      }
+      // Always include the line being ridden.
+      const ride = rideRequest.peek();
+      if (ride?.line) on.add(ride.line);
+      const prev = viewLines.peek();
+      if (!prev || prev.size !== on.size || [...on].some((x) => !prev.has(x))) viewLines.value = on;
+    }, 1000);
+    return () => { clearInterval(viewTimer); e.dispose(); engine.current = null; };
   }, []);
 
   const lastCity = useRef<string | null>(null);
