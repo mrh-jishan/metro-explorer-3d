@@ -18,6 +18,7 @@
     "build:vercel": "node scripts/vercel-build.mjs"
   },
   "dependencies": {
+    "@dimforge/rapier3d-compat": "^0.19.3",
     "@mapbox/vector-tile": "^2.0.5",
     "@preact/signals": "^2.11.4",
     "3d-tiles-renderer": "^0.4.28",

@@ -43,6 +43,8 @@ export interface Engine {
   setViewOffset(px: number): void;
   overview(autoRotate?: boolean): void;
   zoomBy(f: number): void;
+  /** Stop rendering while another full-screen view (the travel game) is shown. */
+  setPaused(p: boolean): void;
   /** Ground area on screen (world units): centre and radius. Used to stream only visible lines. */
   viewArea(): { x: number; z: number; r: number };
   /** Board a train (or the next train at a station); null leaves ride mode. */
@@ -251,8 +253,11 @@ export function createEngine(container: HTMLElement, labelLayer: HTMLElement, ho
   const stats = { frames: 0, work: 0, since: performance.now() };
   let raf = 0;
   let frameNo = 0;
+  let paused = false;
   function frame() {
     raf = requestAnimationFrame(frame);
+    // Paused (the travel game is on screen): no simulation, no rendering.
+    if (paused) { clock.getDelta(); return; }
     const workStart = performance.now();
     const dt = Math.min(clock.getDelta(), 0.1);
     const { time, period, live } = hooks.onFrame(dt);
@@ -465,6 +470,7 @@ export function createEngine(container: HTMLElement, labelLayer: HTMLElement, ho
       }
     },
     setRideView(v) { rider.view = v; rider.yaw = rider.pitch = 0; },
+    setPaused(p) { paused = p; },
     viewArea() {
       if (rider.active && rider.following) {
         // Riding: a few km around the train (the camera never sees much further).

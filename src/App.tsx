@@ -17,6 +17,11 @@ import { MissionOverlay } from './missions/MissionOverlay';
 import { RideHud } from './components/RideHud';
 import { FpsMeter } from './components/FpsMeter';
 import { riding } from './state/ride';
+import { lazy, Suspense } from 'preact/compat';
+import { gameRiding } from './game/state';
+
+// The game (and its physics engine) loads only when you open it.
+const GameView = lazy(() => import('./game/ui/GameView').then((m) => ({ default: m.GameView })));
 
 function useWide() {
   const [wide, setWide] = useState(() => window.matchMedia('(min-width: 901px)').matches);
@@ -52,12 +57,14 @@ export function App() {
   return (
     <>
       <MapView wide={wide} />
-      <TopBar />
+      {base.view === 'play' && pack && <Suspense fallback={<div class="loading"><span class="spinner" />Loading the game…</div>}><GameView /></Suspense>}
+      {base.view !== 'play' && <TopBar />}
       <FpsMeter />
       {cityLoading.value && <div class="loading"><span class="spinner" />Loading {availableCities.find((c) => c.id === r.city)?.name ?? 'city'}…</div>}
       {cityError.value && <div class="loading error">{cityError.value}</div>}
 
-      {pack && (
+      {pack && base.view === 'play' && gameRiding.value && <RideHud />}
+      {pack && base.view !== 'play' && (
         <>
           {base.view === 'home' && <Home />}
           {!['home', 'missions', 'costs', 'about'].includes(base.view) && <LinesLegend />}

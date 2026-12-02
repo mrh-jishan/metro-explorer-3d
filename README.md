@@ -69,6 +69,31 @@ Live streams reconnect every 5 minutes (function time limit); caches live in
 - **Lessons:** missions per city (IC cards, OMNY, contactless and fare caps,
   T-money, etiquette, airport transfers, buses) and station guides.
 
+## Travel game
+
+**▶ Play: Arrival day** (Tokyo home screen, or `#/tokyo/play`) turns the city
+into a third-person mission for first-time visitors: land at Haneda, withdraw
+yen at a 7 Bank ATM (and remember your card), buy a PASMO at a cash-only
+ticket machine, tap through the Keikyu gates, find Platform 1 and queue
+properly, ride the real Keikyu and JR route to Shinjuku (ride mode, time-lapse,
+skippable), tap out, find the East Exit (東口) and buy lunch at a convenience
+store using basic Japanese. Etiquette questions pop up at the right moments;
+manners, phrases learned and money spent are scored at the end.
+
+- Engine (`src/game/engine/`): Three.js at metre scale, Rapier physics
+  (WebAssembly, loaded only when the game opens), kinematic character
+  controller, procedural walk animation, third-person camera that never clips
+  through walls, keyboard / mouse / touch joystick.
+- Data (`src/game/locations/`, `src/game/missions/`): locations are layouts
+  (rooms, solid boxes, signs, floor markings, people, interactables, trigger
+  zones) and missions are objectives that complete when a flag is set, plus
+  etiquette checks, so other cities are new data files.
+- UI (`src/game/ui/`): objective, wallet, minimap, phone (wallet, phrasebook,
+  mission), and the interaction screens (ATM, ticket machine, shelves, register
+  dialogue, information desk, etiquette questions). Progress is saved locally.
+- Testing: add `?debug` to the URL to expose the engine as `window.__game`
+  (for example `__game.teleport(x, z)`).
+
 ## Live data
 
 `server/` is a small Node server. API keys never reach the browser, and only

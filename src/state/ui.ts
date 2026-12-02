@@ -6,10 +6,10 @@ import { planOptions, type Journey, type JourneyOption } from '../sim/planner';
 // ---------------------------------------------------------------- routing
 // Hash routes are city-scoped: #/{city}/{view}/{arg}/{arg2}
 
-export type View = 'home' | 'explore' | 'station' | 'place' | 'line' | 'plan' | 'missions' | 'costs' | 'mission' | 'about' | 'poi';
+export type View = 'home' | 'explore' | 'station' | 'place' | 'line' | 'plan' | 'missions' | 'costs' | 'mission' | 'about' | 'poi' | 'play';
 export interface Route { city?: string; view: View; args: string[] }
 
-const VIEWS = new Set<View>(['explore', 'station', 'place', 'line', 'plan', 'missions', 'costs', 'mission', 'about', 'poi']);
+const VIEWS = new Set<View>(['explore', 'station', 'place', 'line', 'plan', 'missions', 'costs', 'mission', 'about', 'poi', 'play']);
 
 export function parseHash(hash = location.hash): Route {
   const [city, v, ...args] = hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent);

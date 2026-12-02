@@ -21,7 +21,8 @@ export function Home() {
           <div><b>{pack.destinations.length}</b><span>destinations</span></div>
         </div>
         <div class="cta-row">
-          <a class="btn primary" href={href('explore')}>Explore in 3D</a>
+          {pack.meta.id === 'tokyo' && <a class="btn primary play-cta" href={href('play')}>▶ Play: Arrival day</a>}
+          <a class={`btn ${pack.meta.id === 'tokyo' ? 'ghost' : 'primary'}`} href={href('explore')}>Explore in 3D</a>
           <a class="btn ghost" href={href('plan')}>Plan a journey</a>
         </div>
 

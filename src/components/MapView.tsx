@@ -9,6 +9,7 @@ import { busLineIds, freshBuses, freshTrains, liveLines, viewLines } from '../st
 import { advanceSim, period, simTime } from '../state/sim';
 import { baseRoute, go, hiddenLines, hoveredLine, journey, layers, mapCommand, perfStats, selection } from '../state/ui';
 import { rideInfo, rideRequest, rideView, startRide } from '../state/ride';
+import { gameRiding } from '../game/state';
 
 /**
  * Owns the Three.js engine and binds it to the signal stores. The engine
@@ -104,6 +105,8 @@ export function MapView({ wide }: { wide: boolean }) {
     return () => window.removeEventListener('keydown', k);
   }, []);
   useSignalEffect(() => { engine.current?.setRideView(rideView.value); });
+  // The travel game covers the map: pause it, except while the game rides a real train.
+  useSignalEffect(() => { engine.current?.setPaused(baseRoute.value.view === 'play' && !gameRiding.value); });
   useSignalEffect(() => {
     const v = baseRoute.value.view;
     const panel = ['station', 'place', 'line', 'plan', 'poi'].includes(v);
