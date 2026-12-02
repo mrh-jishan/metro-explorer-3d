@@ -9,16 +9,18 @@
 import { writeFileSync } from 'node:fs';
 
 const city = process.argv[2] ?? 'tokyo';
-const PREFIX: Record<string, string> = { tokyo: '131' }; // Tokyo 23 wards: 13101..13123
+const PREFIX: Record<string, string> = { tokyo: '131', osaka: '271' }; // Tokyo 23 wards 131xx, Osaka City wards 271xx
 
 const res = await fetch('https://api.plateauview.mlit.go.jp/datacatalog/plateau-datasets');
 const { datasets } = (await res.json()) as { datasets: Record<string, unknown>[] };
 const picks = new Map<string, Record<string, unknown>>();
 for (const d of datasets) {
   const code = String(d.ward_code ?? d.city_code ?? '');
-  if (d.type_en !== 'bldg' || d.format !== '3D Tiles' || !code.startsWith(PREFIX[city]) || d.texture !== false || d.lod !== '2') continue;
+  if (d.type_en !== 'bldg' || d.format !== '3D Tiles' || !code.startsWith(PREFIX[city])) continue;
+  // Prefer LOD2 untextured, then LOD2 textured, then LOD1 (textures are replaced in the app anyway); newest first.
+  const rank = (x: Record<string, unknown>) => (x.lod === '2' ? 20 : x.lod === '1' ? 10 : 0) + (x.texture === false ? 5 : 0) + Number(x.year) / 10000;
   const prev = picks.get(code);
-  if (!prev || Number(d.year) > Number(prev.year)) picks.set(code, d);
+  if (!prev || rank(d) > rank(prev)) picks.set(code, d);
 }
 const out = [];
 for (const [code, d] of [...picks].sort()) {

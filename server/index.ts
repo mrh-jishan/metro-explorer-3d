@@ -79,6 +79,20 @@ const server = createServer(async (req, res) => {
     return serveStatic(url.pathname, res);
   }
   const [, cityId, action, arg] = m;
+  // Place search works for every city pack, with or without realtime data.
+  if (action === 'geocode') {
+    const q = (url.searchParams.get('q') ?? '').trim();
+    if (q.length < 2 || q.length > 120) return json(res, 400, { error: 'query length' });
+    let vb = viewboxes.get(cityId);
+    if (!vb && /^[a-z-]+$/.test(cityId) && existsSync(`src/cities/${cityId}/network.json`)) {
+      const n = JSON.parse(readFileSync(`src/cities/${cityId}/network.json`, 'utf8'));
+      const kx = 111_320 * Math.cos((n.center[0] * Math.PI) / 180), b = n.bounds;
+      vb = [n.center[0] - b.maxZ / 110_574, n.center[1] + b.minX / kx, n.center[0] - b.minZ / 110_574, n.center[1] + b.maxX / kx];
+      viewboxes.set(cityId, vb);
+    }
+    if (!vb) return json(res, 404, { error: 'unknown city' });
+    try { return json(res, 200, { results: await geocode(q, vb) }, 3600); } catch (e) { return json(res, 502, { error: (e as Error).message }); }
+  }
   const city = cities.get(cityId);
   if (!city) return json(res, 404, { error: `no realtime data for ${cityId}` });
   try {
