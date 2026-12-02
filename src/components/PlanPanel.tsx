@@ -79,7 +79,7 @@ export function PlanPanel() {
         <>
           <div class="j-summary">
             <div><b>{mins(j.totalSec)}</b><span>total</span></div>
-            <div><b>≈ {yen(j.fare)}</b><span>IC fare</span></div>
+            <div><b>≈ {yen(j.fare)}</b><span>{network.value?.lines[0]?.op.id.startsWith('mta') ? 'Fare' : 'IC fare'}</span></div>
             <div><b>{j.transfers}</b><span>transfer{j.transfers === 1 ? '' : 's'}</span></div>
             <div><b>{formatClock(depart + j.totalSec)}</b><span>arrive</span></div>
           </div>

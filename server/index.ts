@@ -14,8 +14,11 @@ import { REALTIME_CONFIGS } from './cities/tokyo.ts';
 import { OdptCity } from './odpt/service.ts';
 import { BusNetwork } from './odpt/bus.ts';
 import { geocode } from './geocode.ts';
+import { MtaCity } from './mta.ts';
 
 const cities = new Map<string, OdptCity>();
+const mtaCities = new Map<string, MtaCity>();
+if (existsSync('src/cities/nyc/mta-stops.json')) mtaCities.set('nyc', new MtaCity(JSON.parse(readFileSync('src/cities/nyc/network.json', 'utf8')), 'src/cities/nyc/mta-stops.json'));
 const busNets = new Map<string, BusNetwork[]>();
 const viewboxes = new Map<string, [number, number, number, number]>();
 for (const [id, cfg] of Object.entries(REALTIME_CONFIGS)) {
@@ -92,6 +95,20 @@ const server = createServer(async (req, res) => {
     }
     if (!vb) return json(res, 404, { error: 'unknown city' });
     try { return json(res, 200, { results: await geocode(q, vb) }, 3600); } catch (e) { return json(res, 502, { error: (e as Error).message }); }
+  }
+  // New York: MTA GTFS-realtime (live positions + predicted arrivals).
+  const mta = mtaCities.get(cityId);
+  if (mta) {
+    try {
+      switch (action) {
+        case 'status': return json(res, 200, { available: true, keyConfigured: true, feeds: mta.status(), lineColors: {}, staticFetchedAt: new Date().toISOString(), contactEmail: CONFIG.contactEmail, source: 'mta' });
+        case 'trains': return json(res, 200, await mta.trains());
+        case 'alerts': return json(res, 200, { date: '', alerts: [] });
+        case 'departures': return json(res, 200, { ...(await mta.departures(decodeURIComponent(arg ?? ''))), staticFetchedAt: '' }, 15);
+        case 'buses': return json(res, 200, { date: '', valid: '', buses: [] });
+        case 'network': return json(res, 404, { error: 'no extra network' });
+      }
+    } catch (e) { return json(res, 502, { error: (e as Error).message }); }
   }
   const city = cities.get(cityId);
   if (!city) return json(res, 404, { error: `no realtime data for ${cityId}` });

@@ -4,7 +4,14 @@ import { progress } from '../state/progress';
 import { href } from '../state/ui';
 import type { Mission } from '../types';
 
-export const yen = (n: number) => `¥${Math.round(n).toLocaleString('en-US')}`;
+import { cityPack } from '../state/city';
+
+/** Money in the current city's currency (fares are stored in minor-free units: yen, or US cents for USD). */
+export const yen = (n: number) => {
+  const cur = cityPack.value?.meta.currency ?? 'JPY';
+  if (cur === 'USD') return `$${(n / 100).toFixed(2)}`;
+  return `¥${Math.round(n).toLocaleString('en-US')}`;
+};
 export const mins = (sec: number) => `${Math.max(1, Math.round(sec / 60))} min`;
 
 export function LineBadge({ line, code }: { line: Line; code?: string }) {

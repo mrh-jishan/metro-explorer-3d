@@ -7,7 +7,7 @@ import { cityId, cityPack } from './city';
  * dct:valid time, refreshed at least every 30 s, and its dc:date is shown.
  */
 export interface FeedStatus { operator: string; enabled: boolean; needsKey: boolean; lines: string[]; stations: boolean; timetable: boolean; trains: boolean; alerts: boolean; error?: string }
-export interface RtStatus { available: boolean; keyConfigured: boolean; feeds: FeedStatus[]; lineColors: Record<string, string>; staticFetchedAt: string; contactEmail: string }
+export interface RtStatus { source?: 'odpt' | 'mta'; available: boolean; keyConfigured: boolean; feeds: FeedStatus[]; lineColors: Record<string, string>; staticFetchedAt: string; contactEmail: string }
 export interface LiveTrain { id: string; line: string; from: string; to: string | null; dir: 0 | 1; delaySec: number; type: string; dest: string; valid?: string }
 export interface TrainsPayload { date: string; valid: string; trains: LiveTrain[]; liveLines: string[]; receivedAt: number }
 export interface Alert { line: string; state: 'normal' | 'delay' | 'suspended' | 'info'; textJa: string; textEn?: string; date: string }

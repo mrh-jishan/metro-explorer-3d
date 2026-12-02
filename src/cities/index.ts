@@ -9,12 +9,14 @@ export const CITY_LIST: CityMeta[] = [
   { id: 'osaka', name: 'Osaka', nameLocal: '大阪', country: 'Japan', countryCode: 'JP', tagline: 'Food & culture', timezone: 'Asia/Tokyo', currency: 'JPY', emoji: '🏯', available: true },
   { id: 'kyoto', name: 'Kyoto', nameLocal: '京都', country: 'Japan', countryCode: 'JP', tagline: 'History & tradition', timezone: 'Asia/Tokyo', currency: 'JPY', emoji: '⛩️', available: false },
   { id: 'seoul', name: 'Seoul', nameLocal: '서울', country: 'South Korea', countryCode: 'KR', tagline: 'Neon & palaces', timezone: 'Asia/Seoul', currency: 'KRW', emoji: '🏙️', available: false },
+  { id: 'nyc', name: 'New York', nameLocal: 'New York', country: 'United States', countryCode: 'US', tagline: 'The Subway, 24/7', timezone: 'America/New_York', currency: 'USD', emoji: '🗽', available: true, allNight: true },
   { id: 'london', name: 'London', nameLocal: 'London', country: 'United Kingdom', countryCode: 'GB', tagline: 'The Tube', timezone: 'Europe/London', currency: 'GBP', emoji: '🎡', available: false },
 ];
 
 const LOADERS: Record<string, () => Promise<CityPack>> = {
   tokyo: () => import('./tokyo').then((m) => m.default),
   osaka: () => import('./osaka').then((m) => m.default),
+  nyc: () => import('./nyc').then((m) => m.default),
 };
 
 export async function loadCityPack(id: string): Promise<CityPack> {

@@ -1,0 +1,23 @@
+import type { CityPack, TerrainData } from '../../core/types';
+import { CITY_LIST } from '../index';
+import { LINES, OPERATORS, THROUGH_SERVICES } from './lines';
+import { DESTINATIONS, STATION_GUIDES } from './destinations';
+import { COSTS } from './costs';
+import network from './network.json';
+import terrain from './terrain.json';
+
+const pack: CityPack = {
+  meta: CITY_LIST.find((c) => c.id === 'nyc')!,
+  operators: OPERATORS,
+  lines: LINES,
+  network: network as unknown as CityPack['network'],
+  terrain: terrain as unknown as TerrainData,
+  destinations: DESTINATIONS,
+  stationGuides: STATION_GUIDES,
+  missions: [],
+  costs: COSTS,
+  throughServices: THROUGH_SERVICES,
+  home: { center: [40.7549, -73.984], zoom: 1 },
+};
+
+export default pack;

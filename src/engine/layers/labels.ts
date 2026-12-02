@@ -40,7 +40,7 @@ export function buildLabels(layer: HTMLElement, pack: CityPack, net: Network, on
     }
     const dots = s.lines.slice(0, 5).map((l) => `<i style="background:${net.line[l]?.color ?? '#999'}"></i>`).join('');
     const n = s.lines.length;
-    make(`t-station${pack.stationGuides[s.id]?.missions?.length ? ' has-mission' : ''}`, `<span class="ml-lines">${dots}</span><span class="ml-name">${s.name}</span><span class="ml-jp">${s.nameLocal}</span>`,
+    make(`t-station${pack.stationGuides[s.id]?.missions?.length ? ' has-mission' : ''}`, `<span class="ml-lines">${dots}</span><span class="ml-name">${s.name}</span>${s.nameLocal !== s.name ? `<span class="ml-jp">${s.nameLocal}</span>` : ''}`,
       new THREE.Vector3(s.pos[0] * M, 1.5, s.pos[1] * M), n * 10 + (pack.stationGuides[s.id] ? 25 : 0), { kind: 'station', id: s.id }, n >= 4 ? 0 : n >= 2 ? 1.6 : 3.2, s.name.length);
   }
   labels.sort((a, b) => b.priority - a.priority);

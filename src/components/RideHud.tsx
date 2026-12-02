@@ -84,9 +84,9 @@ export function RideHud() {
         {!boarded.value && req.boardAt
           ? <><small>Your {l.mode === 'bus' ? 'bus' : 'train'} is coming to</small><b>{short(st(req.boardAt)?.name ?? '')}</b><span>Watch it arrive, then you're on board</span></>
           : at
-            ? <><small>Now at</small><b>{short(at.name)}</b><span>{at.nameLocal}</span></>
+            ? <><small>Now at</small><b>{short(at.name)}</b>{at.nameLocal !== at.name && <span>{at.nameLocal}</span>}</>
             : next
-              ? <><small>{l.mode === 'bus' ? 'Next stop' : 'Next station'}</small><b>{short(next.name)}</b><span>{next.nameLocal} · {(info.next!.distM / 1000).toFixed(1)} km · ~{etaMin} min</span></>
+              ? <><small>{l.mode === 'bus' ? 'Next stop' : 'Next station'}</small><b>{short(next.name)}</b><span>{next.nameLocal !== next.name ? `${next.nameLocal} · ` : ''}{(info.next!.distM / 1000).toFixed(1)} km · ~{etaMin} min</span></>
               : <><small>End of the line</small><b>{dest}</b></>}
         {exitAt.value && <div class="ride-exit">Getting off at <b>{short(st(exitAt.value)?.name ?? '')}</b>{j && j.legs.length > 1 && ` · leg ${j.index + 1} of ${j.legs.length}`}</div>}
       </div>
@@ -115,7 +115,7 @@ export function RideHud() {
           {around.map((o) => (
             <div key={o.kind + o.id} class="around-row">
               <span class={`side s-${o.side}`}>{o.side === 'left' ? '◀ left' : o.side === 'right' ? 'right ▶' : '▲ ahead'}</span>
-              <span><b>{o.name}</b><small>{o.local}</small></span>
+              <span><b>{o.name}</b>{o.local !== o.name && <small>{o.local}</small>}</span>
               <span class="muted">{o.dist < 1000 ? `${Math.round(o.dist / 10) * 10} m` : `${(o.dist / 1000).toFixed(1)} km`}</span>
             </div>
           ))}

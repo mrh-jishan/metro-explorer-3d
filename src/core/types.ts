@@ -137,6 +137,8 @@ export interface CityMeta {
   currency: string;
   emoji: string;
   available: boolean;
+  /** Trains run 24 hours (e.g. New York); otherwise service stops ~00:45–05:00. */
+  allNight?: boolean;
 }
 
 export interface CityPack {

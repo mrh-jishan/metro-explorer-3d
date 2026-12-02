@@ -1,10 +1,12 @@
 import { formatClock, inService, PERIOD_LABEL } from '../sim/network';
-import { freshTrains, liveMode, rtAvailable } from '../state/realtime';
+import { freshTrains, liveMode, rtAvailable, rtStatus } from '../state/realtime';
 import { goLive, goSimulated, period, setSimTime, simMinute, simPaused, simSpeed, SPEEDS } from '../state/sim';
 import { href, layers, type Layers } from '../state/ui';
 
 const LAYER_LABEL: Record<keyof Layers, string> = { trains: 'Trains', buses: 'Buses', traffic: 'Traffic', buildings: 'Buildings', labels: 'Labels' };
-const hhmm = (iso: string) => iso.slice(11, 16);
+import { cityPack } from '../state/city';
+/** Data timestamp in the city's own time zone (feeds use different offsets, e.g. UTC for MTA). */
+const hhmm = (iso: string) => { const d = new Date(iso); return Number.isNaN(+d) ? '' : d.toLocaleTimeString('en-GB', { timeZone: cityPack.value?.meta.timezone ?? 'Asia/Tokyo', hour: '2-digit', minute: '2-digit', hour12: false }); };
 
 export function TimeBar() {
   const m = simMinute.value;
@@ -43,7 +45,7 @@ export function TimeBar() {
           <button key={k} class={layers.value[k] ? 'on' : ''} aria-pressed={layers.value[k]} onClick={() => (layers.value = { ...layers.value, [k]: !layers.value[k] })}>{LAYER_LABEL[k]}</button>
         ))}
       </div>
-      <a class="tb-data" href={href('about')}>Data: ODPT · OSM</a>
+      <a class="tb-data" href={href('about')}>Data: {rtStatus.value?.source === 'mta' ? 'MTA' : 'ODPT'} · OSM</a>
     </div>
   );
 }

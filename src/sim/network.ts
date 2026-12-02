@@ -60,6 +60,7 @@ function makeProfile(net: NetworkLine, order: number[], loop: boolean, dir: 0 | 
 }
 
 export function buildNetwork(pack: CityPack): Network {
+  allNight = !!pack.meta.allNight;
   const station = Object.fromEntries(pack.network.stations.map((s) => [s.id, s]));
   const opById = Object.fromEntries(pack.operators.map((o) => [o.id, o]));
   const lines: Line[] = [];
@@ -125,8 +126,12 @@ export function periodAt(secOfDay: number): Period {
 
 export const PERIOD_LABEL: Record<Period, string> = { peak: 'Rush hour', day: 'Daytime', evening: 'Evening', night: 'Late night' };
 
-/** Most urban trains stop between about 00:45 and 05:00. */
+/** Set from the city pack: some systems (New York) run all night. */
+let allNight = false;
+
+/** Most urban trains stop between about 00:45 and 05:00 (unless the city runs all night). */
 export function inService(secOfDay: number): boolean {
+  if (allNight) return true;
   const h = (secOfDay / 3600) % 24;
   return !(h >= 0.75 && h < 5);
 }

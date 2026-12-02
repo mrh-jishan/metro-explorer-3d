@@ -4,7 +4,7 @@ import { type Network } from '../sim/network';
 import { cityPack, network } from '../state/city';
 import { period } from '../state/sim';
 import { go, href } from '../state/ui';
-import { LineBadge, MissionCard, Panel, mins } from './common';
+import { LineBadge, MissionCard, Panel, mins, yen } from './common';
 import { Departures } from './Departures';
 import { startRide } from '../state/ride';
 import { alertsByLine, liveLines } from '../state/realtime';
@@ -137,7 +137,7 @@ export function LinePanel({ id }: { id?: string }) {
         <div><dt>Every</dt><dd>{l.headway[p]} min now ({l.headway.peak} min at rush hour)</dd></div>
         <div><dt>{l.loop ? 'Full loop' : 'End to end'}</dt><dd>≈ {mins(lap)} · {(l.net.length / 1000).toFixed(1)} km{l.loop ? '' : ' (within the map)'}</dd></div>
         <div><dt>Trains</dt><dd>{l.cars ?? 8} cars · {l.mode === 'highspeed' ? 'high-speed' : l.mode}</dd></div>
-        <div><dt>Fares</dt><dd>From ≈ ¥{l.op.fares[0].yen} with an IC card</dd></div>
+        <div><dt>Fares</dt><dd>From ≈ {yen(l.op.fares[0].yen)}{cityPack.value?.meta.currency === 'JPY' ? ' with an IC card' : ''}</dd></div>
         <div><dt>Trains on map</dt><dd>{liveLines.value.has(l.id) ? 'Real positions (live data)' : 'Simulated from typical intervals'}</dd></div>
         {alertsByLine.value.get(l.id) && (() => { const a = alertsByLine.value.get(l.id)!; return (
           <div><dt>Service</dt><dd class={`svc s-${a.state}`}>{a.textEn ?? a.textJa}<small> (as of {a.date.slice(11, 16)}{a.textEn ? '' : ', operator\'s Japanese text'})</small></dd></div>

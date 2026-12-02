@@ -13,7 +13,7 @@ export function Home() {
       <div class="home-inner">
         <div class="eyebrow"><span class="dot-red" />{pack.meta.name} · {pack.meta.nameLocal}</div>
         <h1 id="home-title">Your first adventure<br />in {pack.meta.name}</h1>
-        <p class="lede">Explore the real {pack.meta.name} rail network in 3D, plan journeys with live timetables, and practise everyday situations <b>before</b> you arrive.</p>
+        <p class="lede">Explore the real {pack.meta.name} rail network in 3D, plan journeys with live data, {pack.missions.length ? <>and practise everyday situations <b>before</b> you arrive.</> : 'and ride any train through the city.'}</p>
         <div class="stats">
           <div><b>{net.lines.length}</b><span>lines</span></div>
           <div><b>{net.stations.length}</b><span>stations</span></div>

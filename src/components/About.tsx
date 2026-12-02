@@ -12,6 +12,13 @@ export function About() {
       <div class="sheet-eyebrow">Data &amp; disclaimer</div>
       <h1>Where the data comes from</h1>
 
+      {st?.source === 'mta' && (
+        <section class="about-block">
+          <h2>New York realtime data</h2>
+          <p>Live train positions and arrival predictions come from the <b>Metropolitan Transportation Authority (MTA)</b> GTFS-realtime feeds. This app is not endorsed by or affiliated with the MTA. Predictions can change; check station displays.</p>
+        </section>
+      )}
+      {st?.source !== 'mta' && <>
       <section class="about-block">
         <h2>Live trains, timetables and service status</h2>
         <p>The source of the public transportation data in this app is the <b>Public Transportation Open Data Center</b> (公共交通オープンデータセンター). It is based on data provided by the public transportation operators. <b>The accuracy and integrity of the data are not guaranteed.</b> Please do not contact the public transportation operators directly about the content of this app.</p>
@@ -37,6 +44,7 @@ export function About() {
         ) : <p class="muted">Realtime server not reachable: everything is simulated.</p>}
         <p class="muted small">Timetables and station data obtained {fmt(st?.staticFetchedAt)}, refreshed daily. Live positions refresh every 30 seconds and are never shown after they expire. Lines without live data use a simulation based on typical service intervals. English service-status texts for standard messages are written by us, not machine-translated; other messages are shown in the operator's original Japanese.</p>
       </section>
+      </>}
 
       <section class="about-block">
         <h2>Map, stations and track</h2>
