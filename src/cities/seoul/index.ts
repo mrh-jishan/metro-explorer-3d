@@ -3,6 +3,7 @@ import { CITY_LIST } from '../index';
 import { LINES, OPERATORS, THROUGH_SERVICES } from './lines';
 import { DESTINATIONS, STATION_GUIDES } from './destinations';
 import { COSTS } from './costs';
+import { MISSIONS } from './missions';
 import network from './network.json';
 import terrain from './terrain.json';
 
@@ -14,7 +15,7 @@ const pack: CityPack = {
   terrain: terrain as unknown as TerrainData,
   destinations: DESTINATIONS,
   stationGuides: STATION_GUIDES,
-  missions: [],
+  missions: MISSIONS,
   costs: COSTS,
   throughServices: THROUGH_SERVICES,
   home: { center: [37.5547, 126.9707], zoom: 1 },

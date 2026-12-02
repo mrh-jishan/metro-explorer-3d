@@ -16,4 +16,8 @@ export const DESTINATIONS: Destination[] = [
     tips: ['Tap in and out with a contactless card; daily fares are capped.'] },
 ];
 
-export const STATION_GUIDES: Record<string, StationGuide> = {};
+export const STATION_GUIDES: Record<string, StationGuide> = {
+  'oxford-circus': { blurb: 'Central, Victoria and Bakerloo lines under London\'s busiest shopping street.', tips: ['Very crowded on Saturday afternoons; Bond Street (Elizabeth line) is a calmer alternative.'], missions: ['ldn-contactless'] },
+  bank: { blurb: 'A huge interchange (Central, Northern, Waterloo & City, DLR) under the City of London.', tips: ['Long walks between lines; allow 5 to 10 minutes.'], missions: ['ldn-etiquette'] },
+  paddington: { blurb: 'Elizabeth line, Heathrow Express and four Tube lines.', missions: ['ldn-heathrow'] },
+};

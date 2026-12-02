@@ -837,3 +837,11 @@ body[data-riding='1'] .fps { top: 66px; }
 /* FPS readout: tiny, bottom-right corner */
 .fps { top: auto !important; bottom: 4px; right: 6px; padding: 1px 6px; font-size: 10px; border-radius: 6px; opacity: .75; z-index: 26; }
 .fps b { font-size: 10px; }
+
+/* ---------- logo ---------- */
+.logo { display: inline-flex; align-items: center; gap: 10px; }
+.logo svg { display: block; filter: drop-shadow(0 2px 3px rgba(200, 48, 42, .35)); }
+.logo-text { display: inline-flex; align-items: center; gap: 6px; font-weight: 800; font-size: 15.5px; letter-spacing: -.02em; color: var(--ink); white-space: nowrap; }
+.logo-3d { display: inline-block; font-size: 11px; font-weight: 900; letter-spacing: .02em; color: #fff; padding: 2px 6px 3px; border-radius: 6px; background: linear-gradient(180deg, #ff6a4d, #c8302a); box-shadow: 0 2px 0 #8f201b, inset 0 1px 0 rgba(255,255,255,.35); transform: translateY(-1px); }
+.brand { padding: 6px 14px 6px 6px; }
+@media (max-width: 720px) { .logo-text { display: none; } }

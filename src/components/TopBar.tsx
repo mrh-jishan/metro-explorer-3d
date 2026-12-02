@@ -1,3 +1,4 @@
+import { Logo } from './Logo';
 import { Search } from './Search';
 import { useSignal } from '@preact/signals';
 import { availableCities, cityPack } from '../state/city';
@@ -15,11 +16,8 @@ export function TopBar() {
 
   return (
     <header class="topbar">
-      <a class="brand" href={href('')}>
-        <span class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="#e2483d" /><path d="M7 10h18M9 13.5h14M11 13.5V25M21 13.5V25" stroke="#fff" stroke-width="2.6" stroke-linecap="round" /></svg>
-        </span>
-        <span class="brand-text">Metro Explorer <b>3D</b></span>
+      <a class="brand" href={href('')} aria-label="Metro Explorer 3D home">
+        <Logo />
       </a>
       <div class="city-picker">
         <button class="city-btn" aria-haspopup="listbox" aria-expanded={open.value} onClick={() => (open.value = !open.value)}>

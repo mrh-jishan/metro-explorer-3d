@@ -27,4 +27,7 @@ export const DESTINATIONS: Destination[] = [
     tips: ['Pay the subway with OMNY: tap a contactless card or phone at the turnstile.'] },
 ];
 
-export const STATION_GUIDES: Record<string, StationGuide> = {};
+export const STATION_GUIDES: Record<string, StationGuide> = {
+  'times-square-42nd-street': { blurb: 'The busiest complex in the system: 1 2 3 7 N Q R W and the 42nd St Shuttle, plus the A C E via Port Authority.', tips: ['Follow the colour-coded line signs; the shuttle to Grand Central is the quickest way east.'], missions: ['nyc-omny', 'nyc-express'] },
+  'grand-central-42nd-street': { blurb: 'Lexington Avenue express and local (4 5 6), the 7 and the shuttle, under the famous terminal.', missions: ['nyc-etiquette'] },
+};

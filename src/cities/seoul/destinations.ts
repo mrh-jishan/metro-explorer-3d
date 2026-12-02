@@ -15,4 +15,7 @@ export const DESTINATIONS: Destination[] = [
     blurb: 'Seoul\'s main international airport, about 50 km west of the centre.', facts: { 'AREX Express': '≈ ₩11,000, 43 min to Seoul Station', 'AREX all-stop': '≈ ₩4,750, about 60 min' }, tips: ['Buy a T-money card at the airport convenience stores.'] },
 ];
 
-export const STATION_GUIDES: Record<string, StationGuide> = {};
+export const STATION_GUIDES: Record<string, StationGuide> = {
+  seoul: { blurb: 'Seoul Station: Lines 1 and 4, the AREX to Incheon Airport and KTX high-speed trains.', tips: ['AREX platforms are deep underground: follow the airport signs.'], missions: ['sel-tmoney', 'sel-exits'] },
+  gangnam: { blurb: 'Line 2 and the Sinbundang Line in Seoul\'s business and nightlife district.', missions: ['sel-etiquette'] },
+};

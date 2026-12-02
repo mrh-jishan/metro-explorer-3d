@@ -3,13 +3,14 @@ import { CITY_LIST } from '../index';
 import { LINES, OPERATORS, THROUGH_SERVICES } from './lines';
 import { DESTINATIONS, STATION_GUIDES } from './destinations';
 import { COSTS } from './costs';
+import { KYOTO_MISSIONS } from './missions';
 import { MISSIONS as TOKYO_MISSIONS } from '../tokyo/missions';
 import network from './network.json';
 import terrain from './terrain.json';
 import plateau from './plateau.json';
 
 // Lessons that apply anywhere in Japan (IC cards, restaurants, shrine etiquette, stations, luggage).
-const MISSIONS = TOKYO_MISSIONS.filter((m) => ['suica', 'restaurant', 'shrine', 'shinkansen', 'luggage'].includes(m.id));
+const MISSIONS = [...KYOTO_MISSIONS, ...TOKYO_MISSIONS.filter((m) => ['suica', 'restaurant', 'shrine', 'shinkansen', 'luggage'].includes(m.id))];
 
 const pack: CityPack = {
   meta: CITY_LIST.find((c) => c.id === 'kyoto')!,
