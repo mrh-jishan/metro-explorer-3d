@@ -20,7 +20,6 @@ import { M } from '../util';
 export interface RealTileset { code: string; name: string; url: string; bbox: [number, number, number, number] }
 
 const LOAD_RADIUS = 200; // units (2.6 km) around the focus point
-const PALETTE = [0xf4f4f1, 0xeceee9, 0xe6e9e6, 0xf1ede6];
 
 export class RealBuildings {
   readonly root = new THREE.Group();
@@ -56,6 +55,8 @@ export class RealBuildings {
     const tiles = new TilesRenderer(set.def.url);
     tiles.errorTarget = 12; // full detail
     tiles.registerPlugin(new GLTFExtensionsPlugin({ dracoLoader: dracoLoader() }));
+    // Parse one tile at a time so a burst of downloads doesn't stack up in one frame.
+    (tiles as unknown as { parseQueue: { maxJobs: number } }).parseQueue.maxJobs = 1;
     tiles.addEventListener('load-model', ({ scene }: { scene: THREE.Object3D }) => {
       scene.traverse((o) => {
         const mesh = o as THREE.Mesh;
@@ -84,51 +85,56 @@ export class RealBuildings {
     this.loaded--;
   }
 
-  /** Puts every building (by batch id) on the street level y = 0, and gives it a tint. */
+  // Two workers process tiles in parallel without touching the frame loop.
+  private workers = [0, 1].map(() => new Worker(new URL('./groundWorker.ts', import.meta.url), { type: 'module' }));
+  private jobs = new Map<number, { mesh: THREE.Mesh; scene: THREE.Object3D }>();
+  private jobId = 0;
+  private sceneJobs = new Map<THREE.Object3D, number>();
+  private wired = false;
+
+  private wire() {
+    if (this.wired) return;
+    this.wired = true;
+    for (const w of this.workers) w.onmessage = (ev: MessageEvent<{ id: number; pos: Float32Array; colors: Float32Array; footprints: number[] }>) => {
+      const job = this.jobs.get(ev.data.id);
+      this.jobs.delete(ev.data.id);
+      if (!job) return;
+      const geo = job.mesh.geometry;
+      geo.setAttribute('position', new THREE.BufferAttribute(ev.data.pos, 3));
+      geo.setAttribute('color', new THREE.BufferAttribute(ev.data.colors, 3));
+      geo.computeBoundingBox();
+      geo.computeBoundingSphere();
+      const f = ev.data.footprints;
+      if (this.heights) for (let k = 0; k < f.length; k += 5) this.heights.raise(f[k], f[k + 1], f[k + 2], f[k + 3], f[k + 4]);
+      const left = (this.sceneJobs.get(job.scene) ?? 1) - 1;
+      this.sceneJobs.set(job.scene, left);
+      if (left <= 0) { job.scene.visible = true; this.sceneJobs.delete(job.scene); }
+    };
+  }
+
+  /** Sends each mesh of a new tile to a worker; the tile appears when all are done. */
   private ground(scene: THREE.Object3D) {
-    const inv = new THREE.Matrix4(), m3 = new THREE.Matrix3(), dv = new THREE.Vector3();
+    this.wire();
+    const inv = new THREE.Matrix4(), m3 = new THREE.Matrix3();
+    let count = 0;
     scene.traverse((o) => {
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh || mesh.userData.grounded) return;
-      const geo = mesh.geometry;
-      const pos = geo.attributes.position as THREE.BufferAttribute;
-      const batch = (geo.attributes._batchid ?? geo.attributes.batchid) as THREE.BufferAttribute | undefined;
-      const e = mesh.matrixWorld.elements;
-      const minY = new Map<number, number>();
-      const ext = new Map<number, [number, number, number, number, number]>(); // minX, minZ, maxX, maxZ, maxY
-      for (let i = 0; i < pos.count; i++) {
-        const b = batch ? batch.getX(i) : 0;
-        const px = pos.getX(i), py = pos.getY(i), pz = pos.getZ(i);
-        const y = e[1] * px + e[5] * py + e[9] * pz + e[13];
-        const cur = minY.get(b);
-        if (cur === undefined || y < cur) minY.set(b, y);
-        if (this.heights) {
-          const x = e[0] * px + e[4] * py + e[8] * pz + e[12], z = e[2] * px + e[6] * py + e[10] * pz + e[14];
-          const r = ext.get(b);
-          if (!r) ext.set(b, [x, z, x, z, y]);
-          else { if (x < r[0]) r[0] = x; if (z < r[1]) r[1] = z; if (x > r[2]) r[2] = x; if (z > r[3]) r[3] = z; if (y > r[4]) r[4] = y; }
-        }
-      }
-      if (this.heights) for (const [b, r] of ext) this.heights.raise(r[0], r[1], r[2], r[3], r[4] - (minY.get(b) ?? 0));
+      mesh.userData.grounded = true;
+      let geo = mesh.geometry;
+      if (geo.index) { geo = geo.toNonIndexed(); mesh.geometry.dispose(); mesh.geometry = geo; }
+      const pos = (geo.attributes.position as THREE.BufferAttribute).array as Float32Array;
+      const batchAttr = (geo.attributes._batchid ?? geo.attributes.batchid) as THREE.BufferAttribute | undefined;
+      const batch = batchAttr ? Float32Array.from(batchAttr.array as ArrayLike<number>) : null;
       inv.copy(mesh.matrixWorld).invert();
       m3.setFromMatrix4(inv);
-      const shift = new Map<number, THREE.Vector3>();
-      for (const [b, y] of minY) shift.set(b, dv.set(0, -y, 0).applyMatrix3(m3).clone());
-      const colors = new Float32Array(pos.count * 3);
-      const c = new THREE.Color();
-      for (let i = 0; i < pos.count; i++) {
-        const b = batch ? batch.getX(i) : 0;
-        const s = shift.get(b)!;
-        pos.setXYZ(i, pos.getX(i) + s.x, pos.getY(i) + s.y, pos.getZ(i) + s.z);
-        c.setHex(PALETTE[b % PALETTE.length]);
-        colors[i * 3] = c.r; colors[i * 3 + 1] = c.g; colors[i * 3 + 2] = c.b;
-      }
-      geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-      pos.needsUpdate = true;
-      geo.computeBoundingBox();
-      geo.computeBoundingSphere();
-      mesh.userData.grounded = true;
+      const id = ++this.jobId;
+      this.jobs.set(id, { mesh, scene });
+      const copy = new Float32Array(pos);
+      this.workers[id % this.workers.length].postMessage({ id, pos: copy, batch, e: [...mesh.matrixWorld.elements], inv3: [...m3.elements] }, [copy.buffer]);
+      count++;
     });
+    if (count) this.sceneJobs.set(scene, count); else scene.visible = true;
   }
 
   update(camera: THREE.Camera, renderer: THREE.WebGLRenderer, focus: THREE.Vector3, active: boolean) {
@@ -152,14 +158,11 @@ export class RealBuildings {
     }
     this.camera = camera;
     // Ground newly attached tiles once their world matrices are known.
-    // Ground new tiles within a per-frame time budget so streaming never stalls a frame.
-    const t0 = performance.now();
+    // Hand new tiles to the workers (cheap on this thread; the heavy loop runs off-thread).
     for (const scene of this.pending) {
-      if (performance.now() - t0 > 3) break;
       if (!scene.parent) continue;
       scene.updateMatrixWorld(true);
       this.ground(scene);
-      scene.visible = true;
       this.pending.delete(scene);
     }
   }
@@ -180,6 +183,7 @@ export class RealBuildings {
   }
 
   dispose() {
+    this.workers.forEach((w) => w.terminate());
     this.sets.forEach((_, i) => this.close(i));
     this.material.dispose();
   }

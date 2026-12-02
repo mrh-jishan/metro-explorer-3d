@@ -117,6 +117,7 @@ export function createEngine(container: HTMLElement, labelLayer: HTMLElement, ho
   let buildings: THREE.Group | null = null;
   let realBuildings: RealBuildings | null = null;
   let realOn = false;
+  let realSwitchT = 0;
   let procHeights: HeightField | null = null;
   let labels: ReturnType<typeof buildLabels> | null = null;
   let net: Network | null = null;
@@ -274,8 +275,11 @@ export function createEngine(container: HTMLElement, labelLayer: HTMLElement, ho
     const wantReal = !!realBuildings && layerState.buildings && (riding || camera.zoom >= 7);
     realBuildings?.update(riding ? rider.camera : camera, renderer, focusPt, wantReal);
     // Swap the generated city out only once real buildings around the focus are loaded.
-    const showReal = wantReal && !!realBuildings?.readyAt(focusPt);
-    if (showReal !== realOn) { realOn = showReal; dests?.setRealBuildings(showReal); }
+    // Hysteresis: switch only after the new state has held for 1.5 s (no flip-flopping).
+    const wantShow = wantReal && !!realBuildings?.readyAt(focusPt);
+    if (wantShow !== realOn) { realSwitchT += dt; if (realSwitchT > 1.5 || !wantReal) { realOn = wantShow; realSwitchT = 0; dests?.setRealBuildings(realOn); } }
+    else realSwitchT = 0;
+    const showReal = realOn;
     if (buildings) buildings.visible = layerState.buildings && !showReal;
     if (selRing.visible) (selRing.material as THREE.MeshBasicMaterial).opacity = 0.55 + Math.sin(t * 4) * 0.3;
 
