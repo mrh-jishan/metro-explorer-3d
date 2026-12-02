@@ -10,7 +10,7 @@ import { dispatch } from '../../src/sim/dispatch';
 import { PathSampler, M, smoothPath } from '../../src/engine/util';
 import { TrackProfile, assignDepthLevels, solveCorridors } from '../../src/engine/track';
 
-const net = buildNetwork({ lines: LINES, operators: OPERATORS, network } as never);
+const net = buildNetwork({ lines: LINES, operators: OPERATORS, network, meta: { allNight: false } } as never);
 const rail = net.lines.filter((l) => l.mode !== 'bus');
 const levels = assignDepthLevels(rail.map((l) => ({ id: l.id, mode: l.mode, net: l.net })));
 console.log('subway depth levels:', [...levels].map(([k, v]) => `${k}${v}`).join(' '));

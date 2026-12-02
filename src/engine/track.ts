@@ -107,6 +107,10 @@ export class TrackProfile {
     return this.heights[i0] + (this.heights[i1] - this.heights[i0]) * (i - i0);
   }
 
+  /** Interpolated height / lateral offset at chainage d (ride geometry, independent of map mode). */
+  private hI(d: number) { const n = this.heights.length, i = Math.max(0, Math.min(n - 1, d / STEP)), i0 = Math.floor(i), i1 = Math.min(n - 1, i0 + 1); return this.heights[i0] + (this.heights[i1] - this.heights[i0]) * (i - i0); }
+  private lI(d: number) { const n = this.lateral.length, i = Math.max(0, Math.min(n - 1, d / STEP)), i0 = Math.floor(i), i1 = Math.min(n - 1, i0 + 1); return this.lateral[i0] + (this.lateral[i1] - this.lateral[i0]) * (i - i0); }
+
   heightAtIndex(k: number) { return this.heights[Math.max(0, Math.min(this.heights.length - 1, k))]; }
 
   /** Raise the track around sample k (flyover over a crossing line), with ramps. */
@@ -125,8 +129,12 @@ export class TrackProfile {
   /** Lateral offset of this line's track in ride mode (shared corridors). */
   latAt(d: number): number {
     if (!this.world) return 0;
-    const i = Math.max(0, Math.min(this.lateral.length - 1, Math.round(d / STEP)));
-    return this.lateral[i];
+    // Interpolated: nearest-sample lookup stepped ~8 m sideways mid lane change,
+    // so trains hopped sideways and neighbouring cars could clip.
+    const n = this.lateral.length;
+    const i = Math.max(0, Math.min(n - 1, d / STEP));
+    const i0 = Math.floor(i), i1 = Math.min(n - 1, i0 + 1);
+    return this.lateral[i0] + (this.lateral[i1] - this.lateral[i0]) * (i - i0);
   }
 
   undergroundAt(d: number): boolean {
@@ -160,16 +168,24 @@ export class TrackProfile {
       ds.push(c); last = c;
     }
     while (d1 - last > 6) { last += 6; ds.push(last); }
+    // Also every sample where the lane offset or height is changing (lane changes,
+    // ramps), so the mesh follows exactly the curve the trains use.
+    const n = this.heights.length;
+    for (let k = Math.max(0, Math.ceil(d0 / STEP)); k <= Math.min(n - 2, Math.floor(d1 / STEP)); k++) {
+      const bend = (a: ArrayLike<number>) => Math.abs((a[Math.min(n - 1, k + 1)] - a[k]) - (a[k] - a[Math.max(0, k - 1)])) > 1e-4;
+      if (bend(this.lateral) || bend(this.heights)) ds.push(k * STEP);
+    }
     ds.push(d1);
+    ds.sort((p, q) => p - q);
+    for (let i = ds.length - 1; i > 0; i--) if (ds[i] - ds[i - 1] < 1e-3) ds.splice(i, 1);
     const steps = ds.length - 1;
     const P = profile.length;
     for (let i = 0; i <= steps; i++) {
       const d = ds[i];
       this.sampler.at(d, tmp);
       const nx = Math.sin(tmp[2]), nz = Math.cos(tmp[2]);
-      const si = Math.max(0, Math.min(this.heights.length - 1, Math.round(d / STEP)));
-      const y = this.heights[si] + yOff;
-      const lat = this.lateral[si];
+      const y = this.hI(d) + yOff;
+      const lat = this.lI(d);
       for (const [u, vv] of profile) {
         pos.push(tmp[0] + nx * (u + lat), y + vv, tmp[1] + nz * (u + lat));
         if (vTile) uv.push((u - uMin) / uSpan, d / vTile);
@@ -221,8 +237,7 @@ export class TrackProfile {
     const tmp = [0, 0, 0];
     spots.forEach((d, i) => {
       this.sampler.at(d, tmp);
-      const si = Math.min(this.heights.length - 1, Math.round(d / STEP));
-      const y = this.heights[si], lat = this.lateral[si];
+      const y = this.hI(d), lat = this.lI(d);
       const nx = Math.sin(tmp[2]), nz = Math.cos(tmp[2]);
       q.setFromAxisAngle(up, tmp[2]);
       for (const [k, side] of [[0, -1.1], [1, 1.1]] as const) {
@@ -241,8 +256,7 @@ export class TrackProfile {
     const tmp = [0, 0, 0];
     const dd = Math.max(0, Math.min(this.sampler.length, d));
     this.sampler.at(dd, tmp);
-    const si = Math.min(this.heights.length - 1, Math.round(dd / STEP));
-    return { x: tmp[0], z: tmp[1], ang: tmp[2], nx: Math.sin(tmp[2]), nz: Math.cos(tmp[2]), y: this.heights[si], lat: this.lateral[si] };
+    return { x: tmp[0], z: tmp[1], ang: tmp[2], nx: Math.sin(tmp[2]), nz: Math.cos(tmp[2]), y: this.hI(dd), lat: this.lI(dd) };
   }
 
   private addCrowds(g: THREE.Group, people: Person[], furniture: Furniture[]) {
@@ -312,12 +326,11 @@ export class TrackProfile {
     const dd = Math.max(0, Math.min(L, d));
     const tmp = [0, 0, 0];
     this.sampler.at(dd, tmp);
-    const si = Math.min(this.heights.length - 1, Math.round(dd / STEP));
     const outer = new THREE.Shape([new THREE.Vector2(-1.6, -0.42), new THREE.Vector2(1.6, -0.42), new THREE.Vector2(1.6, 1.25), new THREE.Vector2(-1.6, 1.25)]);
     outer.holes.push(new THREE.Path([new THREE.Vector2(-1.25, -0.3), new THREE.Vector2(-1.25, 1.05), new THREE.Vector2(1.25, 1.05), new THREE.Vector2(1.25, -0.3)].reverse()));
     const m = new THREE.Mesh(new THREE.ShapeGeometry(outer), mat);
-    const lat = this.lateral[si];
-    m.position.set(tmp[0] + Math.sin(tmp[2]) * lat, this.heights[si], tmp[1] + Math.cos(tmp[2]) * lat);
+    const lat = this.lI(dd);
+    m.position.set(tmp[0] + Math.sin(tmp[2]) * lat, this.hI(dd), tmp[1] + Math.cos(tmp[2]) * lat);
     // Shape lies in its local XY plane; turn it so its X axis runs across the track.
     m.rotation.y = tmp[2] + Math.PI / 2;
     return m;
@@ -433,10 +446,10 @@ export class TrackProfile {
         if (d <= 1 || d >= L - 1) continue;
         const tmp = [0, 0, 0];
         this.sampler.at(d, tmp);
-        const y = this.heights[Math.min(this.heights.length - 1, Math.round(d / STEP))];
+        const y = this.hI(d);
         if (y < -0.6) continue;
         const portal = new THREE.Mesh(new THREE.BoxGeometry(0.4, 1.6, 3.2), deckMat);
-        const pl = this.lateral[Math.min(this.lateral.length - 1, Math.round(d / STEP))];
+        const pl = this.lI(d);
         portal.position.set(tmp[0] + Math.sin(tmp[2]) * pl, y + 0.9, tmp[1] + Math.cos(tmp[2]) * pl);
         portal.rotation.y = tmp[2];
         g.add(portal);
@@ -449,10 +462,10 @@ export class TrackProfile {
       const tmp = [0, 0, 0];
       for (let d = a + 3; d < b - 3; d += 7) {
         this.sampler.at(d, tmp);
-        const y = this.heightAtIndex(Math.round(d / STEP));
+        const y = this.hI(d);
         if (y < 0.4) continue;
         const p = new THREE.Mesh(new THREE.BoxGeometry(0.5, y, 0.7), deckMat);
-        const pl = this.lateral[Math.max(0, Math.min(this.lateral.length - 1, Math.round(d / STEP)))];
+        const pl = this.lI(d);
         p.position.set(tmp[0] + Math.sin(tmp[2]) * pl, y / 2 - 0.15, tmp[1] + Math.cos(tmp[2]) * pl);
         p.rotation.y = tmp[2];
         p.castShadow = true;
@@ -592,16 +605,20 @@ export function solveCorridors(tracks: TrackProfile[]) {
       for (let m = Math.max(0, k - E); m <= Math.min(n - 1, k + E); m++) { sum += chosen[m]; c++; }
       tr.lateral[k] = sum / c;
     }
+    const mine: { line: number; k: number; x: number; z: number; ang: number; y: number }[] = [];
     for (let k = 0; k < n; k++) {
       const [x, z, a] = pts[k];
       const u = tr.lateral[k];
       const px = x + Math.sin(a) * u, pz = z + Math.cos(a) * u;
       const kk = key(px, pz);
-      (grid.get(kk) ?? grid.set(kk, []).get(kk)!).push({ line: li, k, x: px, z: pz, ang: a, y: tr.heightAtIndex(k) });
+      const e = { line: li, k, x: px, z: pz, ang: a, y: tr.heightAtIndex(k) };
+      mine.push(e);
+      (grid.get(kk) ?? grid.set(kk, []).get(kk)!).push(e);
     }
     // Conflicts with already-placed lines at (nearly) the same height: find each
     // contiguous run and pass over it (or, underground, under it) on a flyover.
     const clash = new Int8Array(n); // 1 go up, -1 go down
+    const other = new Float32Array(n); // height of the line we must clear
     for (let k = 0; k < n; k++) {
       const [x, z, a] = pts[k];
       const u = tr.lateral[k], px = x + Math.sin(a) * u, pz = z + Math.cos(a) * u, y = tr.heightAtIndex(k);
@@ -609,7 +626,7 @@ export function solveCorridors(tracks: TrackProfile[]) {
       for (let dx = -1; dx <= 1 && !clash[k]; dx++) for (let dz = -1; dz <= 1 && !clash[k]; dz++) {
         for (const p of grid.get(`${gx + dx},${gz + dz}`) ?? []) {
           if (p.line === li || Math.abs(p.y - y) > 0.75) continue;
-          if ((p.x - px) ** 2 + (p.z - pz) ** 2 < 2.1 * 2.1) { clash[k] = y < -0.5 && p.y > y ? -1 : 1; break; }
+          if ((p.x - px) ** 2 + (p.z - pz) ** 2 < 2.1 * 2.1) { clash[k] = y < -0.5 && p.y > y ? -1 : 1; other[k] = p.y; break; }
         }
       }
     }
@@ -617,9 +634,22 @@ export function solveCorridors(tracks: TrackProfile[]) {
       if (!clash[k]) { k++; continue; }
       let e = k;
       while (e + 1 < n && clash.slice(e + 1, Math.min(n, e + 7)).some(Boolean)) e++;
-      tr.addFlyover(Math.max(0, k - 3), Math.min(n - 1, e + 3), 0.95, clash[k] as 1 | -1);
+      // Clear what we cross by a full deck (~10 m) above (or below) ITS height, not ours:
+      // a fixed lift left two viaducts only a few metres apart.
+      // Go over or under, whichever is the smaller move (a line already high on a
+      // flyover is easier to pass under than to climb over).
+      let up = 0.95, down = 0.95;
+      for (let m = k; m <= e; m++) if (clash[m]) {
+        up = Math.max(up, other[m] + 1.0 - tr.heightAtIndex(m));
+        down = Math.max(down, tr.heightAtIndex(m) - (other[m] - 1.0));
+      }
+      let dir = clash[k] as 1 | -1;
+      if (dir > 0 && down < up) dir = -1;
+      tr.addFlyover(Math.max(0, k - 3), Math.min(n - 1, e + 3), Math.min(dir > 0 ? up : down, 2.4), dir);
       k = e + 1;
     }
+    // Later lines must see this line at its final height.
+    for (const e of mine) e.y = tr.heightAtIndex(e.k);
   });
 }
 

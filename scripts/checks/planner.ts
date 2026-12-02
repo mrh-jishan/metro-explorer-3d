@@ -4,7 +4,7 @@ import { buildNetwork, departures, trainsOn, type TrainState } from '../../src/s
 import { planJourney } from '../../src/sim/planner';
 
 import { THROUGH_SERVICES } from '../../src/cities/tokyo/lines';
-const net = buildNetwork({ lines: LINES, operators: OPERATORS, network, throughServices: THROUGH_SERVICES } as any);
+const net = buildNetwork({ lines: LINES, operators: OPERATORS, network, throughServices: THROUGH_SERVICES, meta: { allNight: false } } as any);
 const fmt = (s: number) => `${Math.round(s / 60)} min`;
 for (const [a, b] of [['haneda-airport-terminal-1-2', 'asakusa'], ['haneda-airport-terminal-1-2', 'shinagawa'], ['shibuya', 'asakusa'], ['shinjuku', 'tokyo'], ['ueno', 'roppongi'], ['haneda-airport-terminal-1-2', 'shinjuku'], ['ikebukuro', 'tsukiji'], ['shinagawa', 'akihabara']]) {
   const j = planJourney(net, a, b, 'day');
