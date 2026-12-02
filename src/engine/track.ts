@@ -323,15 +323,67 @@ export class TrackProfile {
     return m;
   }
 
+  /**
+   * Inside a tunnel: centre pillars between the tracks, wall lamps, cable trays,
+   * a side walkway and emergency-exit signs. Instanced/merged, so cheap to draw.
+   */
+  private tunnelFurniture(g: THREE.Group, a: number, b: number, add: (geo: THREE.BufferGeometry, mat: THREE.Material, shadow?: boolean) => THREE.Mesh, lampMat: THREE.Material) {
+    const stops = this.line.net.stops.map((s) => s.d * M);
+    const nearStation = (d: number, pad: number) => stops.some((s) => Math.abs(s - d) < PLATFORM_LEN / 2 + pad);
+    // Cable trays and the walkway run along both walls.
+    const cable = new THREE.MeshLambertMaterial({ color: 0x2b3035 });
+    const walk = new THREE.MeshLambertMaterial({ color: 0x8d949a });
+    const rail = new THREE.MeshLambertMaterial({ color: 0xc9a227 });
+    for (const sgn of [-1, 1]) {
+      for (const y of [0.34, 0.42, 0.5]) {
+        const x0 = sgn * 1.235, x1 = sgn * 1.2;
+        add(this.sweep(a, b, [[Math.min(x0, x1), y], [Math.max(x0, x1), y], [Math.max(x0, x1), y + 0.025], [Math.min(x0, x1), y + 0.025]], true), cable);
+      }
+    }
+    add(this.sweep(a, b, [[-1.25, 0.1], [-1.02, 0.1], [-1.02, 0.15], [-1.25, 0.15]], true), walk);
+    add(this.sweep(a, b, [[-1.235, 0.36 - 0.1], [-1.225, 0.36 - 0.1], [-1.225, 0.27], [-1.235, 0.27]], true), rail);
+
+    const ds: number[] = [];
+    // Centre pillars every ~7 m (as in Tokyo's cut-and-cover subways), not inside stations.
+    for (let d = a + 1; d < b - 1; d += 0.7) if (!nearStation(d, 1.2)) ds.push(d);
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), up = new THREE.Vector3(0, 1, 0);
+    const place = (mesh: THREE.InstancedMesh, list: [number, number, number, number][]) => {
+      list.forEach(([d, off, y, rot], i) => {
+        const p = this.frame(d);
+        v.set(p.x + p.nx * (off + p.lat), p.y + y, p.z + p.nz * (off + p.lat));
+        q.setFromAxisAngle(up, p.ang + rot);
+        mesh.setMatrixAt(i, m4.compose(v, q, one));
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.computeBoundingSphere();
+      g.add(mesh);
+    };
+    if (this.line.mode === 'metro' && ds.length) {
+      const pillar = new THREE.InstancedMesh(new THREE.BoxGeometry(0.07, 1.36, 0.07).translate(0, 0.38, 0), new THREE.MeshLambertMaterial({ color: 0x9aa1a6 }), ds.length);
+      place(pillar, ds.map((d) => [d, 0, 0, 0]));
+      // Black-and-yellow safety band at the foot of each pillar.
+      const foot = new THREE.InstancedMesh(new THREE.BoxGeometry(0.075, 0.12, 0.075).translate(0, 0.06, 0), new THREE.MeshBasicMaterial({ color: 0xd4a017 }), ds.length);
+      place(foot, ds.map((d) => [d, 0, 0, 0]));
+    }
+    // Wall lamps every 25 m on both sides, staggered.
+    const lamps: [number, number, number, number][] = [];
+    for (let d = a + 0.5; d < b - 0.5; d += 2.5) if (!nearStation(d, 0.5)) { lamps.push([d, -1.22, 0.78, 0]); lamps.push([d + 1.25, 1.22, 0.78, 0]); }
+    if (lamps.length) place(new THREE.InstancedMesh(new THREE.BoxGeometry(0.05, 0.03, 0.22), lampMat, lamps.length), lamps);
+    // Green emergency-exit signs every ~300 m.
+    const exits: [number, number, number, number][] = [];
+    for (let d = a + 6; d < b - 6; d += 30) if (!nearStation(d, 2)) exits.push([d, -1.225, 0.62, 0]);
+    if (exits.length) place(new THREE.InstancedMesh(new THREE.BoxGeometry(0.02, 0.05, 0.11), new THREE.MeshBasicMaterial({ color: 0x19c37d }), exits.length), exits);
+  }
+
   buildRideMeshes(net: Network): THREE.Group {
     const g = new THREE.Group();
     this.group = g;
     const L = this.sampler.length;
     const rail = new THREE.MeshLambertMaterial({ color: 0x5d6368 });
-    const concrete = new THREE.MeshLambertMaterial({ color: 0x4f575c, side: THREE.DoubleSide });
+    const concrete = new THREE.MeshLambertMaterial({ color: 0x69727a, side: THREE.DoubleSide });
     // Surfaces painted onto other surfaces get depth priority (no z-fighting / flicker).
     const decal = { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 };
-    const lightMat = new THREE.MeshBasicMaterial({ color: 0xe8dcbc, ...decal });
+    const lightMat = new THREE.MeshBasicMaterial({ color: 0xfff1d0, ...decal });
     const deckMat = new THREE.MeshLambertMaterial({ color: 0xc9cfd2 });
     const add = (geo: THREE.BufferGeometry, mat: THREE.Material, shadow = false) => {
       const m = new THREE.Mesh(geo, mat);
@@ -375,7 +427,7 @@ export class TrackProfile {
     for (const [a, b] of this.tunnels) {
       const d0 = Math.max(0, a - 2), d1 = Math.min(L, b + 2);
       add(this.sweep(d0, d1, [[-1.25, -0.3], [-1.25, 1.05], [1.25, 1.05], [1.25, -0.3]], true), concrete);
-      add(this.sweep(d0, d1, [[-0.018, 1.04], [0.018, 1.04]], false), lightMat);
+      this.tunnelFurniture(g, a, b, add, lightMat);
       // Portals where the tunnel reaches the surface.
       for (const d of [a, b]) {
         if (d <= 1 || d >= L - 1) continue;

@@ -25,7 +25,6 @@ export class RealBuildings {
   readonly root = new THREE.Group();
   private readonly sets: { def: RealTileset; box: THREE.Box2; tiles: TilesRenderer | null }[];
   private readonly material: THREE.MeshLambertMaterial;
-  private pending = new Set<THREE.Object3D>();
   private camera: THREE.Camera | null = null;
   active = false;
   /** Filled as tiles load: footprint + height of every real building. */
@@ -57,6 +56,18 @@ export class RealBuildings {
     tiles.registerPlugin(new GLTFExtensionsPlugin({ dracoLoader: dracoLoader() }));
     // Parse one tile at a time so a burst of downloads doesn't stack up in one frame.
     (tiles as unknown as { parseQueue: { maxJobs: number } }).parseQueue.maxJobs = 1;
+    // Ground each tile BEFORE the renderer counts it as loaded: it keeps drawing the
+    // previous level of detail until then, so a tile never blinks out while it's swapped.
+    tiles.registerPlugin({
+      name: 'GroundTiles',
+      processTileModel: (scene: THREE.Object3D) => {
+        this.root.updateWorldMatrix(true, false);
+        tiles.group.updateWorldMatrix(false, false);
+        scene.matrixWorld.multiplyMatrices(tiles.group.matrixWorld, scene.matrix);
+        for (const c of scene.children) c.updateMatrixWorld(true);
+        return this.ground(scene);
+      },
+    } as never);
     tiles.addEventListener('load-model', ({ scene }: { scene: THREE.Object3D }) => {
       scene.traverse((o) => {
         const mesh = o as THREE.Mesh;
@@ -67,10 +78,7 @@ export class RealBuildings {
         mesh.castShadow = false;
         mesh.receiveShadow = true;
       });
-      scene.visible = false; // shown once grounded
-      this.pending.add(scene);
     });
-    tiles.addEventListener('dispose-model', ({ scene }: { scene: THREE.Object3D }) => this.pending.delete(scene));
     this.root.add(tiles.group);
     set.tiles = tiles;
     this.loaded++;
@@ -89,7 +97,7 @@ export class RealBuildings {
   private workers = [0, 1].map(() => new Worker(new URL('./groundWorker.ts', import.meta.url), { type: 'module' }));
   private jobs = new Map<number, { mesh: THREE.Mesh; scene: THREE.Object3D }>();
   private jobId = 0;
-  private sceneJobs = new Map<THREE.Object3D, number>();
+  private sceneJobs = new Map<THREE.Object3D, { left: number; done: () => void }>();
   private wired = false;
 
   private wire() {
@@ -106,14 +114,13 @@ export class RealBuildings {
       geo.computeBoundingSphere();
       const f = ev.data.footprints;
       if (this.heights) for (let k = 0; k < f.length; k += 5) this.heights.raise(f[k], f[k + 1], f[k + 2], f[k + 3], f[k + 4]);
-      const left = (this.sceneJobs.get(job.scene) ?? 1) - 1;
-      this.sceneJobs.set(job.scene, left);
-      if (left <= 0) { job.scene.visible = true; this.sceneJobs.delete(job.scene); }
+      const sj = this.sceneJobs.get(job.scene);
+      if (sj && --sj.left <= 0) { this.sceneJobs.delete(job.scene); sj.done(); }
     };
   }
 
-  /** Sends each mesh of a new tile to a worker; the tile appears when all are done. */
-  private ground(scene: THREE.Object3D) {
+  /** Sends each mesh of a new tile to a worker; resolves when all are done. */
+  private ground(scene: THREE.Object3D): Promise<void> {
     this.wire();
     const inv = new THREE.Matrix4(), m3 = new THREE.Matrix3();
     let count = 0;
@@ -134,7 +141,8 @@ export class RealBuildings {
       this.workers[id % this.workers.length].postMessage({ id, pos: copy, batch, e: [...mesh.matrixWorld.elements], inv3: [...m3.elements] }, [copy.buffer]);
       count++;
     });
-    if (count) this.sceneJobs.set(scene, count); else scene.visible = true;
+    if (!count) return Promise.resolve();
+    return new Promise<void>((done) => this.sceneJobs.set(scene, { left: count, done }));
   }
 
   update(camera: THREE.Camera, renderer: THREE.WebGLRenderer, focus: THREE.Vector3, active: boolean) {
@@ -157,14 +165,6 @@ export class RealBuildings {
       set.tiles.update();
     }
     this.camera = camera;
-    // Ground newly attached tiles once their world matrices are known.
-    // Hand new tiles to the workers (cheap on this thread; the heavy loop runs off-thread).
-    for (const scene of this.pending) {
-      if (!scene.parent) continue;
-      scene.updateMatrixWorld(true);
-      this.ground(scene);
-      this.pending.delete(scene);
-    }
   }
 
   /**

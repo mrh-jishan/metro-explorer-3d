@@ -225,8 +225,13 @@ export class RideController {
     let da = tr.ang - this.last.ang;
     while (da > Math.PI) da -= Math.PI * 2;
     while (da < -Math.PI) da += Math.PI * 2;
-    const k = 1 - Math.exp(-dt * 6);
-    this.last.ang += da * (1 - Math.exp(-dt * 3));
+    // Position: locked to the train. Easing it made the camera lag by a varying
+    // amount whenever frame times varied, so everything near the camera shook
+    // back and forth ("flicker" while running). Only real jumps (a live-data
+    // correction, switching trains) are eased.
+    const jump = Math.hypot(tr.x - this.last.x, tr.z - this.last.z);
+    const k = jump > 3 ? 1 - Math.exp(-dt * 6) : 1;
+    this.last.ang += da * (1 - Math.exp(-dt * 4));
     this.last.x += (tr.x - this.last.x) * k;
     this.last.z += (tr.z - this.last.z) * k;
 
@@ -237,8 +242,19 @@ export class RideController {
     let eye: THREE.Vector3, look: THREE.Vector3;
     const under = tr.underground;
     if (this.view === 'cab') {
-      eye = base.clone().addScaledVector(fwd, tr.len / 2 - 0.05).add(new THREE.Vector3(0, 0.3, 0)); // driver's eye ~3 m up
-      look = eye.clone().addScaledVector(fwd, 50);
+      // From the leading car's actual pose (not the smoothed one), just ahead of the
+      // windscreen, so the camera never ends up inside our own train's body.
+      let front: CarPose | null = null, best = -Infinity;
+      for (const p of poses) { const s = (p.x - base.x) * fwd.x + (p.z - base.z) * fwd.z; if (s > best) { best = s; front = p; } }
+      if (front) {
+        const f = new THREE.Vector3(Math.cos(front.ang), 0, -Math.sin(front.ang));
+        if (f.dot(fwd) < 0) f.negate();
+        eye = new THREE.Vector3(front.x, front.y + 0.3, front.z).addScaledVector(f, front.len / 2 + 0.06);
+        look = eye.clone().addScaledVector(f, 50).add(new THREE.Vector3(0, -0.4, 0));
+      } else {
+        eye = base.clone().addScaledVector(fwd, tr.len / 2 + 0.06).add(new THREE.Vector3(0, 0.3, 0));
+        look = eye.clone().addScaledVector(fwd, 50);
+      }
     } else if (this.view === 'chase' && under) {
       // Inside the tunnel: ride above the second car (cars follow the track,
       // so the camera stays inside the tunnel on curves), looking past the cab.
@@ -278,7 +294,8 @@ export class RideController {
     dirV.applyAxisAngle(right, this.pitch);
     look = eye.clone().add(dirV);
     // Snap when crossing a portal so the camera never sits inside the ground.
-    const ck = this.view === 'cab' || under !== this.wasUnder ? 1 : 1 - Math.exp(-dt * 5);
+    // Rigid follow (no lag): eased only right after a jump, so frame-time jitter can't shake the view.
+    const ck = this.view === 'cab' || under !== this.wasUnder || jump <= 3 ? 1 : 1 - Math.exp(-dt * 5);
     this.wasUnder = under;
     if (!this.smoothPos.lengthSq()) { this.smoothPos.copy(eye); this.smoothLook.copy(look); }
     this.smoothPos.lerp(eye, ck);

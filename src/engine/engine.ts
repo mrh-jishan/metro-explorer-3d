@@ -105,6 +105,8 @@ export function createEngine(container: HTMLElement, labelLayer: HTMLElement, ho
   };
   const groundColor = new THREE.Color(GROUND), skyColor = new THREE.Color(SKY);
   let rideFog: THREE.Fog | null = null;
+  // Underground: a dark haze down the tunnel, so lamps and stations fade in with depth.
+  const tunnelColor = new THREE.Color(0x101417), tunnelFog = new THREE.Fog(0x101417, 8, 70);
   const selRing = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xe2483d, transparent: true, depthWrite: false }));
   selRing.visible = false;
   selRing.renderOrder = 8;
@@ -294,8 +296,9 @@ export function createEngine(container: HTMLElement, labelLayer: HTMLElement, ho
     // Until a train is found, keep showing the map (no camera parked in the ground).
     const rideCam = riding && rider.following;
     // Ride sky and fog only once the camera is following a train.
-    scene.fog = rideCam ? rideFog : null;
-    scene.background = rideCam ? skyColor : groundColor;
+    const tunnelView = rideCam && lastUnder && rider.view !== 'aerial';
+    scene.fog = rideCam ? (tunnelView ? tunnelFog : rideFog) : null;
+    scene.background = tunnelView ? tunnelColor : rideCam ? skyColor : groundColor;
     renderer.render(scene, rideCam ? rider.camera : camera);
     stats.frames++;
     stats.work += performance.now() - workStart;
