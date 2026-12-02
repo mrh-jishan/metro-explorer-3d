@@ -9,7 +9,8 @@ export type RideView = 'cab' | 'chase' | 'aerial';
 export interface RideRequest { trainId?: string; line: string; dir: 0 | 1; boardAt?: string }
 
 export interface RideInfo {
-  status: 'riding' | 'searching' | 'updating' | 'no-train';
+  /** 'waiting': boarding at a station no train is heading to yet (e.g. a line's first stop). */
+  status: 'riding' | 'searching' | 'updating' | 'no-train' | 'waiting';
   trainId: string;
   line: string;
   dir: 0 | 1;
@@ -39,6 +40,8 @@ export class RideController {
   private req: RideRequest | null = null;
   private trainId: string | null = null;
   private last = { x: 0, z: 0, ang: 0, init: false };
+  private waiting = false;
+  private waitPos: { x: number; z: number } | null = null;
   private lostFor = 0;
   private speed = { d: 0, t: 0, kmh: 0, init: false };
   /** User look-around offsets (radians), from dragging. */
@@ -184,6 +187,7 @@ export class RideController {
     const same = placed.filter((p) => p.state.line.id === req.line && p.state.dir === req.dir);
     if (!same.length) return null;
     let best: PlacedTrain | null = null;
+    this.waiting = false;
     if (!this.last.init && req.boardAt) {
       // The next train that will reach the boarding station.
       const stop = net.line[req.line]?.net.stops.find((s) => s.station === req.boardAt);
@@ -193,6 +197,9 @@ export class RideController {
           const a = this.ahead(net, req.line, req.dir, p.state.d, stop.d);
           if (a >= -STOP_TOL_M && a < bestAhead) { bestAhead = a; best = p; }
         }
+        // None on its way yet (boarding at the first stop, before the next departure):
+        // wait at the station. Never ride some other train that won't stop here.
+        if (!best) { this.waiting = true; return null; }
       }
     }
     if (!best) {
@@ -211,11 +218,18 @@ export class RideController {
   update(net: Network, placed: PlacedTrain[], simTime: number, dt: number, poses: CarPose[] = []): RideInfo | null {
     if (!this.req) return null;
     const req = this.req;
+    const bs = req.boardAt ? net.station[req.boardAt] : undefined;
+    this.waitPos = bs ? { x: bs.pos[0] * M, z: bs.pos[1] * M } : null;
     const tr = this.pick(net, placed);
     if (!tr) {
       this.lostFor += dt;
       // Live feeds can briefly drop a vehicle between snapshots: wait longer before giving up.
       // Live feeds have gaps between valid snapshots: hold position rather than give up.
+      if (this.waiting) {
+        this.lostFor = 0;
+        const s = net.station[req.boardAt ?? ''];
+        return { status: 'waiting', trainId: '', line: req.line, dir: req.dir, d: 0, x: s ? s.pos[0] * M : this.last.x, z: s ? s.pos[1] * M : this.last.z, heading: this.last.ang, speedKmh: 0, atStation: req.boardAt ?? null, underground: false, next: null };
+      }
       return { status: this.lostFor > (this.trainId?.startsWith('odpt.') ? 45 : 2) ? 'no-train' : this.last.init ? 'updating' : 'searching', trainId: '', line: req.line, dir: req.dir, d: 0, x: this.last.x, z: this.last.z, heading: this.last.ang, speedKmh: 0, atStation: null, underground: false, next: null };
     }
     this.lostFor = 0;
@@ -336,6 +350,9 @@ export class RideController {
 
   /** World position of the camera target for shadows/labels. */
   focusPoint(out: THREE.Vector3) {
+    // Before a train is found, look around the boarding station (vehicles are
+    // culled by distance from this point, so the coming train must be in range).
+    if (!this.last.init && this.waitPos) return out.set(this.waitPos.x, 0, this.waitPos.z);
     return out.set(this.last.x, 0, this.last.z);
   }
 }

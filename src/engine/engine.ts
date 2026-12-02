@@ -95,6 +95,7 @@ export function createEngine(container: HTMLElement, labelLayer: HTMLElement, ho
   const rider = new RideController();
   scene.add(rider.ghost, rider.signs);
   let lastUnder = false;
+  let waitFocused = false;
   const LIGHT_DIR = new THREE.Vector3(-300, 700, -120);
   const lf = LIGHT_DIR.clone().negate().normalize();
   const lr = new THREE.Vector3().crossVectors(lf, new THREE.Vector3(0, 1, 0)).normalize();
@@ -303,6 +304,9 @@ export function createEngine(container: HTMLElement, labelLayer: HTMLElement, ho
         rider.updateSigns(transit.followPoses, { jp: `${typeJa}　${destJa}`, en: `${typeEn} for ${destEn}` }, l.mode === 'bus' ? '#9cf58a' : typeEn === 'Local' ? '#ffb02e' : '#ff5a3c', rider.view !== 'aerial' || !info.underground);
       } else rider.updateSigns([], { jp: '', en: '' }, '#ffb02e', false);
       lastUnder = !!info?.underground;
+      // Waiting for the next departure: show the boarding station on the map (once).
+      if (info?.status === 'waiting') { if (!waitFocused) { waitFocused = true; flyTo(info.x, info.z, Math.max(camera.zoom, 12)); } }
+      else waitFocused = false;
       // Street labels would float through tunnel walls: hide them underground.
       labels?.setVisible(layerState.labels && !(info?.underground && rider.view !== 'aerial'));
       rideAcc += dt;

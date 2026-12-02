@@ -25,7 +25,7 @@ export function RideHud() {
     return (
       <div class="ride-hud">
         <div class="ride-top">
-          <div class="ride-line"><LineBadge line={l} /><div><b>{l.name}</b><small>{info?.status === 'updating' ? 'Waiting for the next live position update…' : info?.status === 'no-train' ? (l.mode === 'bus' ? 'No live bus on this route right now' : 'No trains running on this line right now') : l.mode === 'bus' ? 'Finding your bus…' : 'Finding your train…'}</small></div></div>
+          <div class="ride-line"><LineBadge line={l} /><div><b>{l.name}</b><small>{info?.status === 'waiting' ? `Waiting at ${short(st(req.boardAt)?.name ?? '')} for the next departure…` : info?.status === 'updating' ? 'Waiting for the next live position update…' : info?.status === 'no-train' ? (l.mode === 'bus' ? 'No live bus on this route right now' : 'No trains running on this line right now') : l.mode === 'bus' ? 'Finding your bus…' : 'Finding your train…'}</small></div></div>
           <button class="btn ghost sm" onClick={() => stopRide()}>Exit</button>
         </div>
       </div>
