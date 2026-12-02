@@ -894,3 +894,12 @@ body[data-riding='1'] .fps { top: 66px; }
   /* FPS readout: tiny, tucked into the top-right corner above the header. */
   .fps { top: calc(1px + env(safe-area-inset-top)) !important; bottom: auto !important; right: 2px !important; padding: 1px 5px; font-size: 9px; }
 }
+
+/* Time bar: centred in the visible map, not the window, when a side panel is open. */
+@media (min-width: 901px) {
+  body:is([data-view='station'], [data-view='place'], [data-view='line'], [data-view='poi']) .timebar { left: calc(50% - 208px); max-width: calc(100% - 464px); }
+  body[data-view='plan'] .timebar { left: calc(50% + 218px); max-width: calc(100% - 484px); }
+  body[data-view='home'] .timebar { left: calc(50% + 228px); right: auto; transform: translateX(-50%); max-width: calc(100% - 504px); }
+}
+/* Phones: full width between the 8px margins (the base max-width made it lopsided). */
+@media (max-width: 720px) { .timebar { max-width: none; } }
