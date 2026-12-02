@@ -313,7 +313,7 @@ export class TrackProfile {
     const tmp = [0, 0, 0];
     this.sampler.at(dd, tmp);
     const si = Math.min(this.heights.length - 1, Math.round(dd / STEP));
-    const outer = new THREE.Shape([new THREE.Vector2(-1.6, -0.3), new THREE.Vector2(1.6, -0.3), new THREE.Vector2(1.6, 1.25), new THREE.Vector2(-1.6, 1.25)]);
+    const outer = new THREE.Shape([new THREE.Vector2(-1.6, -0.42), new THREE.Vector2(1.6, -0.42), new THREE.Vector2(1.6, 1.25), new THREE.Vector2(-1.6, 1.25)]);
     outer.holes.push(new THREE.Path([new THREE.Vector2(-1.25, -0.3), new THREE.Vector2(-1.25, 1.05), new THREE.Vector2(1.25, 1.05), new THREE.Vector2(1.25, -0.3)].reverse()));
     const m = new THREE.Mesh(new THREE.ShapeGeometry(outer), mat);
     const lat = this.lateral[si];
@@ -432,7 +432,7 @@ export class TrackProfile {
       add(this.sweep(a, b, [[-0.3, 0.136], [-0.26, 0.136]]), edgeMat);
       add(this.sweep(a, b, [[0.26, 0.136], [0.3, 0.136]]), edgeMat);
       if (underground) {
-        add(this.sweep(a - 1, b + 1, [[-1.6, -0.3], [-1.6, 1.25], [1.6, 1.25], [1.6, -0.3]], true), hall);
+        add(this.sweep(a - 1, b + 1, [[-1.6, -0.42], [-1.6, 1.25], [1.6, 1.25], [1.6, -0.42]], true), hall);
         // End walls where the wide hall meets the narrower tunnel (no gaps to the outside).
         for (const de of [a - 1, b + 1]) g.add(this.endWall(de, hall));
         add(this.sweep(a - 1, b + 1, [[-1.59, 0.55], [-1.59, 0.62]]), band);

@@ -282,7 +282,8 @@ export class RideController {
     this.smoothPos.lerp(eye, ck);
     this.smoothLook.lerp(look, ck);
     // Near plane per view: close in the cab (platforms ~2 m away), farther elsewhere for depth precision.
-    const near = this.view === 'cab' || under ? 0.12 : 0.5;
+    // Underground the camera is a few metres from the walls, but a tiny near plane ruins depth precision down the tunnel.
+    const near = this.view === 'cab' ? 0.15 : under ? 0.3 : 0.5;
     if (this.camera.near !== near) { this.camera.near = near; this.camera.updateProjectionMatrix(); }
     this.camera.position.copy(this.smoothPos);
     this.camera.lookAt(this.smoothLook);
