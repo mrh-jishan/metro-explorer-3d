@@ -15,13 +15,14 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { VectorTile } from '@mapbox/vector-tile';
 import Pbf from 'pbf';
+import { CONFIG } from './config.ts';
 
 export const Z = 14;
 export type BuildingSource = 'nyc' | 'osm';
 type Pt = [number, number]; // tile-normalised 0..1, y down
 interface Bld { ring: Pt[]; h: number; base: number }
 
-const CACHE_DIR = 'data-cache/tiles';
+const CACHE_DIR = CONFIG.tilesDir;
 const mem = new Map<string, Buffer>();
 const inflight = new Map<string, Promise<Buffer>>();
 let ofmTemplate: { url: string; at: number } | null = null;

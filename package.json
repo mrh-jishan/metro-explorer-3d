@@ -14,7 +14,8 @@
     "start": "node --env-file-if-exists=.env server/index.ts",
     "check:collisions": "esbuild scripts/checks/collisions.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/collisions.mjs --log-level=warning && node node_modules/.cache/collisions.mjs",
     "import:nyc-stops": "node scripts/nyc-stops.ts",
-    "import:london-stops": "node scripts/london-stops.ts"
+    "import:london-stops": "node scripts/london-stops.ts",
+    "build:vercel": "node scripts/vercel-build.mjs"
   },
   "dependencies": {
     "@mapbox/vector-tile": "^2.0.5",
@@ -29,6 +30,7 @@
     "@preact/preset-vite": "^2.10.6",
     "@types/node": "^24.19.4",
     "@types/three": "^0.170.0",
+    "esbuild": "^0.25.12",
     "typescript": "^5.9.3",
     "vite": "^6.0.0"
   }

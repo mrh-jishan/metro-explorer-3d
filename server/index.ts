@@ -77,7 +77,8 @@ function serveStatic(path: string, res: ServerResponse) {
   res.end(readFileSync(file));
 }
 
-const server = createServer(async (req, res) => {
+/** The whole API as one request handler (used by the Node server below and by the Vercel function). */
+export const handler = async (req: IncomingMessage, res: ServerResponse) => {
   currentReq = req;
   const url = new URL(req.url ?? '/', 'http://localhost');
   const bt = url.pathname.match(/^\/api\/buildings\/(nyc|osm)\/(\d{1,6})\/(\d{1,6})$/);
@@ -187,7 +188,7 @@ const server = createServer(async (req, res) => {
     console.error(e);
     return json(res, 502, { error: (e as Error).message });
   }
-});
+};
 
 /** What a city's push stream carries (same data as the polling endpoints). */
 function streamSource(cityId: string): HubSource | null {
@@ -207,8 +208,11 @@ function streamSource(cityId: string): HubSource | null {
   };
 }
 
-server.listen(CONFIG.port, () => {
-  console.log(`Metro Explorer server on http://localhost:${CONFIG.port}`);
-  console.log(`  ODPT key: ${CONFIG.odptKey ? 'configured' : 'not set (Toei public data only)'}`);
-  if (!CONFIG.contactEmail) console.log('  CONTACT_EMAIL not set: the ODPT guideline requires a contact address in the app.');
-});
+// Serverless hosts (Vercel) import `handler`; everywhere else, run a server.
+if (!process.env.SERVERLESS) {
+  createServer(handler).listen(CONFIG.port, () => {
+    console.log(`Metro Explorer server on http://localhost:${CONFIG.port}`);
+    console.log(`  ODPT key: ${CONFIG.odptKey ? 'configured' : 'not set (Toei public data only)'}`);
+    if (!CONFIG.contactEmail) console.log('  CONTACT_EMAIL not set: the ODPT guideline requires a contact address in the app.');
+  });
+}
