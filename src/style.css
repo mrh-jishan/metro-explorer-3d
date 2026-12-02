@@ -1039,3 +1039,13 @@ html, body { touch-action: pan-x pan-y; }
 .g-conv { display: grid; gap: 10px; }
 .g-line.staff { background: #e8f5ee; justify-self: start; }
 button.g-phrase { border: 0; text-align: left; font-family: inherit; cursor: pointer; }
+/* Game: run and camera controls (above the minimap) */
+.g-ctrls { position: absolute; right: 12px; bottom: calc(146px + env(safe-area-inset-bottom)); display: grid; gap: 6px; justify-items: end; }
+.g-cam { display: flex; gap: 6px; }
+.g-ctrls .g-btn { padding: 10px 12px; font-size: 14px; touch-action: none; user-select: none; -webkit-user-select: none; }
+.g-run.on { background: #f5a524; color: #1d2a2f; }
+@media (max-width: 720px) {
+  .g-ctrls { right: 8px; bottom: calc(104px + env(safe-area-inset-bottom)); }
+  .g-wallet { bottom: calc(258px + env(safe-area-inset-bottom)); }
+  .g-ctrls .g-btn { padding: 11px 12px; }
+}

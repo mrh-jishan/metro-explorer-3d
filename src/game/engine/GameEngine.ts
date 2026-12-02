@@ -31,7 +31,7 @@ function loadRapier(): Promise<Rapier> {
 }
 
 const RADIUS = 0.3, HALF = 0.55; // capsule: 1.7 m tall
-const WALK = 1.5, RUN = 3.6; // m/s
+const WALK = 1.5, RUN = 4.6; // m/s
 
 export class GameEngine {
   readonly input: Input;
@@ -281,7 +281,7 @@ export class GameEngine {
     const dt = Math.min(0.05, (now - this.last) / 1000);
     this.last = now;
     if (this.paused || !this.world || !this.loc) return;
-    this.input.poll();
+    this.input.poll(dt);
     this.step(dt);
     this.renderer.render(this.scene, this.camera);
   };
@@ -362,11 +362,11 @@ export class GameEngine {
 
     // Third-person camera: behind and above, pulled in when a wall is in the way.
     const head = new THREE.Vector3(np.x, np.y + 0.55, np.z);
-    const dist = 4.2;
+    const dist = this.input.dist;
     // If a wall is close behind, rise over the shoulder (steeper angles) until
     // there's room; in small rooms the camera ends up looking down from above.
     let dir = new THREE.Vector3(), d = 0, hit: THREE.Intersection | undefined;
-    for (const p of [this.input.pitch, 0.7, 0.95, 1.2]) {
+    for (const p of [this.input.pitch, 0.7, 0.95, 1.25]) {
       const pp = Math.max(p, this.input.pitch);
       const cand = new THREE.Vector3(Math.sin(yaw) * Math.cos(pp), Math.sin(pp), Math.cos(yaw) * Math.cos(pp));
       this.ray.set(head, cand);
@@ -374,7 +374,7 @@ export class GameEngine {
       const h = this.ray.intersectObjects(this.walls, false)[0];
       const dd = h ? Math.max(0.6, h.distance - 0.3) : dist;
       if (dd > d) { d = dd; dir = cand; hit = h; }
-      if (dd >= 2.6) break;
+      if (dd >= Math.min(2.6, dist)) break;
     }
     // Never look at the back of your own head from a few centimetres.
     this.player.root.visible = d > 0.9;

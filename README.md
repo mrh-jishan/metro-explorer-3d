@@ -84,6 +84,10 @@ visitors, with real phrases, real etiquette and the real train ride in between:
 | The Tube and a meal deal | London | contactless tap in/out, card clash, daily cap, stand on the right, mind the gap, queueing, meal deal, "You alright?" |
 | T-money and Myeong-dong | Seoul | global ATM, T-money from a convenience store (cash top-up), Line 4, pink seats, exit numbers, call bell, pay at the counter |
 
+- Controls: W A S D or the joystick to move; hold Shift, press R or 🏃 to run;
+  drag or the arrow keys to turn and tilt the camera; mouse wheel, pinch or
+  ＋/－ to zoom; V or 🎥 to switch views (Normal, Far, Overhead, Close);
+  ⟲ ⟳ to rotate on touch screens; E or the on-screen button to interact.
 - Engine (`src/game/engine/`): Three.js at metre scale, Rapier physics
   (WebAssembly, loaded only when the game opens), kinematic character
   controller, third-person camera that rises over your shoulder in tight

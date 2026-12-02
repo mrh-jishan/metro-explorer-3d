@@ -243,6 +243,7 @@ function Mission({ mission: M }: { mission: GameMission }) {
           </div>
           <Minimap eng={eng} loc={loc} />
           <Joystick eng={eng} />
+          <Controls eng={eng} />
           {prompt.value && !panel.value && <button class="g-use" onClick={() => eng.current?.input.pressUse()}><kbd>E</kbd> {prompt.value.label}</button>}
         </>
       )}
@@ -312,8 +313,8 @@ function Intro({ mission: M, onStart }: { mission: GameMission; onStart: (fresh:
           <h1>{M.icon} {M.title}</h1>
           <p>{M.intro}</p>
           <ul class="g-controls">
-            <li><kbd>W A S D</kbd> or the joystick to walk, <kbd>Shift</kbd> to run</li>
-            <li>Drag to look around</li>
+            <li><kbd>W A S D</kbd> or the joystick to walk · <kbd>Shift</kbd> (hold) or <kbd>R</kbd> / 🏃 to run</li>
+            <li>Camera: drag, or <kbd>← → ↑ ↓</kbd> · zoom with the wheel or a pinch · <kbd>V</kbd> / 🎥 for Normal, Far, Overhead, Close</li>
             <li><kbd>E</kbd> or the button to interact</li>
             <li>📱 Phone: wallet, phrasebook and objectives · 🔊 sound and announcements</li>
           </ul>
@@ -414,6 +415,43 @@ function Minimap({ eng, loc }: { eng: { current: GameEngine | null }; loc: Locat
     return () => cancelAnimationFrame(raf);
   }, [loc]);
   return <canvas class="g-minimap" ref={ref} width={180} height={120} aria-hidden="true" />;
+}
+
+/** Run toggle and camera buttons (rotate, change view). */
+function Controls({ eng }: { eng: { current: GameEngine | null } }) {
+  const [run, setRun] = useState(false);
+  const [view, setView] = useState('Normal');
+  useEffect(() => {
+    const inp = eng.current?.input;
+    if (!inp) return;
+    inp.onPreset = (p) => setView(p.name);
+    // Keep the Run button in step with the R key.
+    const h = setInterval(() => setRun(inp.runToggle), 250);
+    return () => { clearInterval(h); inp.onPreset = undefined; };
+  }, []);
+  const inp = () => eng.current?.input;
+  // Hold-to-rotate for the turn buttons.
+  const hold = (a: number) => {
+    let t = 0;
+    return {
+      onPointerDown: () => { const f = () => { inp()?.turn(a); t = requestAnimationFrame(f); }; f(); },
+      onPointerUp: () => cancelAnimationFrame(t), onPointerLeave: () => cancelAnimationFrame(t), onPointerCancel: () => cancelAnimationFrame(t),
+    };
+  };
+  return (
+    <div class="g-ctrls">
+      <button class={`g-btn g-run${run ? ' on' : ''}`} aria-pressed={run} onClick={() => { const i = inp(); if (i) { i.runToggle = !i.runToggle; setRun(i.runToggle); } }}>🏃 {run ? 'Running' : 'Run'}</button>
+      <div class="g-cam">
+        <button class="g-btn" aria-label="Turn camera left" {...hold(0.04)}>⟲</button>
+        <button class="g-btn" onClick={() => inp()?.cyclePreset()}>🎥 {view}</button>
+        <button class="g-btn" aria-label="Turn camera right" {...hold(-0.04)}>⟳</button>
+      </div>
+      <div class="g-cam">
+        <button class="g-btn" aria-label="Zoom in" onClick={() => inp()?.zoom(0.8)}>＋</button>
+        <button class="g-btn" aria-label="Zoom out" onClick={() => inp()?.zoom(1.25)}>－</button>
+      </div>
+    </div>
+  );
 }
 
 /** On-screen joystick (touch and mouse). */
