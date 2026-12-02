@@ -20,7 +20,8 @@ export function Departures({ stationId }: { stationId: string }) {
   const minute = simMinute.value;
   const live = liveMode.value && rtAvailable.value;
   const ttLines = timetableLines.value;
-  const wantsTimetable = live && s.lines.some((l) => ttLines.has(l));
+  const isBusStop0 = s.lines.every((l) => net.line[l]?.mode === 'bus');
+  const wantsTimetable = live && (isBusStop0 || s.lines.some((l) => ttLines.has(l)));
   const [tt, setTt] = useState<DeparturesPayload | null>(null);
 
   useEffect(() => {

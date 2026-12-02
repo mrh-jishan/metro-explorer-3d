@@ -112,6 +112,13 @@ const server = createServer(async (req, res) => {
         return json(res, 200, await city.alerts());
       case 'departures':
         if (!arg) return json(res, 400, { error: 'station required' });
+        if (arg.startsWith('bus-')) {
+          for (const b of busNets.get(cityId) ?? []) {
+            const r = await b.departures(decodeURIComponent(arg), REALTIME_CONFIGS[cityId].timezone).catch(() => null);
+            if (r) return json(res, 200, { ...r, staticFetchedAt: b.network?.fetchedAt ?? '' }, 30);
+          }
+          return json(res, 404, { error: 'no timetable' });
+        }
         return json(res, 200, { ...city.departures(decodeURIComponent(arg)), staticFetchedAt: city.staticFetchedAt }, 20);
       default:
         return json(res, 404, { error: 'unknown action' });

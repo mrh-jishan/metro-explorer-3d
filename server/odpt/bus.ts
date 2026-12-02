@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { CONFIG } from '../config.ts';
 import { odptGet, type OdptObject, type Source } from './client.ts';
+import { serviceDay } from '../japan-calendar.ts';
 
 /**
  * Bus networks from ODPT (BusroutePattern + BusstopPole), converted into the
@@ -84,6 +85,9 @@ export class BusNetwork {
   private routeLine = new Map<string, string>();
   private lineStops = new Map<string, { id: string; pos: XZ }[]>();
   private poleToStop = new Map<string, string>();
+  private stopToPole = new Map<string, string>();
+  private ttCache = new Map<string, { at: number; data: OdptObject[] }>();
+  private calCache = new Map<string, Set<string>>();
   private polePos = new Map<string, XZ>();
   private stopName = new Map<string, string>();
   private liveCache: { until: number; payload: { date: string; valid: string; buses: LiveBus[] } } | null = null;
@@ -154,6 +158,7 @@ export class BusNetwork {
         if (!pos) continue;
         const sid = stopId(o['odpt:busstopPole']);
         this.poleToStop.set(o['odpt:busstopPole'], sid);
+        this.stopToPole.set(sid, o['odpt:busstopPole']);
         stops.push({ station: sid, d: Math.round(ds[si++]) });
         lineStopList.push({ id: sid, pos });
         const st = stations.get(sid) ?? { id: sid, name: this.stopName.get(o['odpt:busstopPole']) ?? sid, nameLocal: this.stopName.get(`${o['odpt:busstopPole']}#ja`) ?? '', pos: [Math.round(pos[0]), Math.round(pos[1])] as XZ, lines: [], codes: {} };
@@ -188,6 +193,48 @@ export class BusNetwork {
     let best: string | null = null, bd = 250;
     for (const s of list) { const d = dist(s.pos, p); if (d < bd) { bd = d; best = s.id; } }
     return best;
+  }
+
+  /** Days a Toei "Specific" calendar applies to (fetched once, cached). */
+  private async calendarDays(ids: string[]): Promise<void> {
+    const missing = ids.filter((id) => !this.calCache.has(id));
+    await Promise.all(missing.map(async (id) => {
+      const data = await odptGet('odpt:Calendar', { 'owl:sameAs': id }, this.feed.source, 20_000).catch(() => []);
+      this.calCache.set(id, new Set((data[0]?.['odpt:day'] as string[] | undefined) ?? []));
+    }));
+  }
+
+  /** Scheduled departures at one stop today, from odpt:BusstopPoleTimetable (cached 6 h). */
+  async departures(stopId: string, tz: string, perRoute = 3) {
+    const pole = this.stopToPole.get(stopId);
+    if (!pole) return null;
+    let entry = this.ttCache.get(pole);
+    if (!entry || Date.now() - entry.at > 6 * 3600_000) {
+      entry = { at: Date.now(), data: await odptGet('odpt:BusstopPoleTimetable', { 'odpt:busstopPole': pole }, this.feed.source, 20_000) };
+      this.ttCache.set(pole, entry);
+    }
+    const sd = serviceDay(tz);
+    await this.calendarDays([...new Set(entry.data.map((t) => str(t['odpt:calendar'])!).filter(Boolean))]);
+    const now = Math.floor(sd.minutes);
+    const byLine = new Map<string, { time: string; inMin: number; dest: string; type: string; last: boolean }[]>();
+    for (const t of entry.data) {
+      if (!this.calCache.get(str(t['odpt:calendar']) ?? '')?.has(sd.date)) continue;
+      for (const r of (t['odpt:busstopPoleTimetableObject'] as Record<string, unknown>[] | undefined) ?? []) {
+        const time = str(r['odpt:departureTime']);
+        if (!time) continue;
+        const [h, m] = time.split(':').map(Number);
+        const mins = (h < 3 ? h + 24 : h) * 60 + m;
+        if (mins < now) continue;
+        const pat = str(r['odpt:busroutePattern']) ?? '';
+        const route = `odpt.Busroute:${pat.split(':')[1]?.split('.').slice(0, 2).join('.')}`;
+        const line = this.routeLine.get(`${route}|${pat.split('.').pop()}`) ?? this.routeLine.get(`${str(t['odpt:busroute'])}|1`) ?? this.routeLine.get(`${str(t['odpt:busroute'])}|2`);
+        if (!line) continue;
+        const list = byLine.get(line) ?? byLine.set(line, []).get(line)!;
+        list.push({ time: `${String(Math.floor(mins / 60) % 24).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`, inMin: mins - now, dest: str(r['odpt:destinationSign']) ?? '', type: r['odpt:isNonStepBus'] ? 'Low-floor' : 'Bus', last: false });
+      }
+    }
+    const groups = [...byLine].map(([line, rows]) => ({ line, dir: 0 as const, next: rows.sort((a, b) => a.inMin - b.inMin).slice(0, perRoute) }));
+    return { serviceDay: sd.date, dayType: sd.type, groups };
   }
 
   async live(): Promise<{ date: string; valid: string; buses: LiveBus[] }> {
