@@ -26,6 +26,24 @@ npm run check:planner       # sanity-check journeys against known routes
 npm run check:collisions    # audit: trains of different lines must never overlap
 ```
 
+## Deployment
+
+Production: https://metro-explorer-3d.vercel.app
+
+GitHub Actions (`.github/workflows/deploy.yml`) runs CI (typecheck, build,
+planner and collision checks) on every push and pull request, then deploys:
+pushes to `main` go to production, pull requests get a preview link posted
+on the PR. Repository secrets: `VERCEL_TOKEN` (required, from
+vercel.com/account/tokens), `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID` (from
+`.vercel/project.json` after `npx vercel link`). Vercel's own Git builds are
+off (`vercel.json`), so each commit deploys once. Set `CONTACT_EMAIL` and
+`ODPT_KEY` in the Vercel project's environment variables.
+
+`npm run build:vercel` builds the Vercel output (Build Output API): the static
+app plus the whole API as one streaming function (`server/entry/vercel.ts`).
+Live streams reconnect every 5 minutes (function time limit); caches live in
+`/tmp` per instance. `npm start` still runs everything as one Node server.
+
 ## What's in the 3D city
 
 - **Rail:** lines from OpenStreetMap with real geometry. Tunnel and viaduct

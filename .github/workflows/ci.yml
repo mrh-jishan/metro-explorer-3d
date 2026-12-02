@@ -1,0 +1,31 @@
+name: CI
+
+# Runs as the first job of "Deploy to Vercel" (pushes to main and pull requests),
+# or manually from the Actions tab.
+on:
+  workflow_call:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Typecheck (app, server, scripts)
+        run: npm run typecheck
+      - name: Production build
+        run: npm run build:vercel
+      - name: Journey planner check
+        run: npm run check:planner
+      - name: Train collision audit
+        run: npm run check:collisions
