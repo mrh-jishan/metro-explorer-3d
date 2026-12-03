@@ -21,6 +21,11 @@ const pack: CityPack = {
   throughServices: THROUGH_SERVICES,
   footprints: { source: 'osm', estimateHeightM: 14 },
   airports: airports as unknown as CityPack['airports'],
+  plan: {
+    classics: [['seoul', 'myeong-dong'], ['hongik-university', 'gangnam'], ['gimpo-int-l-airport', 'city-hall'], ['gyeongbokgung', 'jamsil']],
+    fareLabel: 'T-money',
+    fareNote: 'Distance-based T-money fares. Transfers between subway and bus are free within 30 minutes; tap out when you leave the bus.',
+  },
   home: { center: [37.5547, 126.9707], zoom: 1 },
 };
 

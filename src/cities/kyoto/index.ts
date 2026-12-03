@@ -24,6 +24,11 @@ const pack: CityPack = {
   costs: COSTS,
   throughServices: THROUGH_SERVICES,
   realBuildings: plateau.tilesets as unknown as CityPack['realBuildings'],
+  plan: {
+    classics: [['kyoto', 'inari'], ['kyoto', 'saga-arashiyama'], ['kyoto', 'kyoto-kawaramachi'], ['nijojo-mae', 'higashiyama']],
+    fareLabel: 'IC fare',
+    fareNote: 'Fares are approximate distance-based IC fares. Changing between operators means paying each operator separately. Many sights are easier by city bus.',
+  },
   home: { center: [35.0018, 135.76], zoom: 1 },
 };
 

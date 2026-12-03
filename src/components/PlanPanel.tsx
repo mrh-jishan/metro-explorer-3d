@@ -1,6 +1,6 @@
 import { useSignal } from '@preact/signals';
 import { formatClock } from '../sim/network';
-import { network } from '../state/city';
+import { cityPack, network } from '../state/city';
 import { period, simMinute } from '../state/sim';
 import { go, journey, journeyOptions, planChoice, planFrom, planIncludeBuses, planTo } from '../state/ui';
 import type { OptionTag } from '../sim/planner';
@@ -79,7 +79,7 @@ export function PlanPanel() {
         <>
           <div class="j-summary">
             <div><b>{mins(j.totalSec)}</b><span>total</span></div>
-            <div><b>≈ {yen(j.fare)}</b><span>{network.value?.lines[0]?.op.id.startsWith('mta') ? 'Fare' : 'IC fare'}</span></div>
+            <div><b>≈ {yen(j.fare)}</b><span>{cityPack.value?.plan.fareLabel ?? 'Fare'}</span></div>
             <div><b>{j.transfers}</b><span>transfer{j.transfers === 1 ? '' : 's'}</span></div>
             <div><b>{formatClock(depart + j.totalSec)}</b><span>arrive</span></div>
           </div>
@@ -108,13 +108,13 @@ export function PlanPanel() {
               );
             })}
           </ol>
-          <p class="muted small">Fares are approximate distance-based IC fares. Changing between operators means paying each operator separately.</p>
+          <p class="muted small">{cityPack.value?.plan.fareNote}</p>
         </>
       )}
       {(!from || from === '-' || !to || to === '-') && (
         <div class="plan-examples">
           <h3>Try a classic</h3>
-          {[['haneda-airport-terminal-1-2', 'shinjuku'], ['shibuya', 'asakusa'], ['ueno', 'roppongi'], ['tokyo', 'akihabara']].filter(([a, b]) => net.station[a] && net.station[b]).map(([a, b]) => (
+          {(cityPack.value?.plan.classics ?? []).filter(([a, b]) => net.station[a] && net.station[b]).map(([a, b]) => (
             <button key={a + b} class="example" onClick={() => set(a, b)}>{net.station[a].name} → {net.station[b].name}</button>
           ))}
         </div>

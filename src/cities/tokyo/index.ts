@@ -23,6 +23,11 @@ const pack: CityPack = {
   throughServices: THROUGH_SERVICES,
   realBuildings: plateau.tilesets as unknown as CityPack['realBuildings'],
   airports: airports as unknown as CityPack['airports'],
+  plan: {
+    classics: [['haneda-airport-terminal-1-2', 'shinjuku'], ['shibuya', 'asakusa'], ['ueno', 'roppongi'], ['tokyo', 'akihabara']],
+    fareLabel: 'IC fare',
+    fareNote: 'Fares are approximate distance-based IC fares. Changing between operators means paying each operator separately.',
+  },
   home: { center: [35.6812, 139.7400], zoom: 1 },
 };
 

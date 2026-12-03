@@ -171,6 +171,8 @@ export interface CityPack {
   extraFetchedAt?: string;
   /** Real footprints streamed from /api/buildings (cities without PLATEAU): NYC Open Data or OSM. */
   footprints?: { source: 'nyc' | 'osm'; estimateHeightM: number };
+  /** Journey planner: example trips (station ids) and how fares work here. */
+  plan: { classics: [string, string][]; fareLabel: string; fareNote: string };
   /** Airport ground plans drawn on the map. */
   airports?: AirportPlan[];
   /** Map camera start. */

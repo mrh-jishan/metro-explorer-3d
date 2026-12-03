@@ -26,6 +26,11 @@ const pack: CityPack = {
   throughServices: THROUGH_SERVICES,
   realBuildings: plateau.tilesets as unknown as CityPack['realBuildings'],
   airports: airports as unknown as CityPack['airports'],
+  plan: {
+    classics: [['shin-osaka', 'namba'], ['umeda', 'tennoji'], ['namba', 'osakako'], ['umeda', 'universal-city']],
+    fareLabel: 'IC fare',
+    fareNote: 'Fares are approximate distance-based IC fares. Changing between operators means paying each operator separately.',
+  },
   home: { center: [34.6937, 135.5005], zoom: 1 },
 };
 
