@@ -203,7 +203,7 @@ export function FormPanel({ form, traveller, onClose }: { form: FormDef; travell
         {form.fields.map((f) => (
           <div key={f.id} class={`g-field${checked && !ok(f) ? ' bad' : ''}`}>
             <label>{f.label}{f.local && <span class="jp"> {f.local}</span>}</label>
-            <div class="g-opts">{f.options.map((o) => <button key={o} class={vals[f.id] === o ? 'on' : ''} onClick={() => { setVals({ ...vals, [f.id]: o }); fx.sfx('beep'); }}>{o}</button>)}</div>
+            <div class="g-opts">{f.options.map((o) => <button key={o} class={vals[f.id] === o ? 'on' : ''} onClick={() => { setVals((v) => ({ ...v, [f.id]: o })); fx.sfx('beep'); }}>{o}</button>)}</div>
             {checked && !ok(f) && <small class="g-why">{f.why}</small>}
           </div>
         ))}
