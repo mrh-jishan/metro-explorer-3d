@@ -50,10 +50,6 @@ a { color: inherit; }
 .nav a { text-decoration: none; padding: 8px 14px; border-radius: 10px; font-weight: 600; font-size: 14px; color: var(--ink-2); }
 .nav a:hover { background: var(--paper-2); color: var(--ink); }
 .nav a.active { background: var(--ink); color: #fff; }
-.xp-chip { margin-left: auto; display: flex; align-items: center; gap: 10px; background: rgba(255,255,255,.92); backdrop-filter: blur(10px); padding: 6px 12px 6px 6px; border-radius: 14px; box-shadow: var(--shadow); font-size: 13px; }
-.xp-chip .lv { background: var(--yellow); color: #4a3700; font-weight: 800; border-radius: 10px; padding: 7px 9px; font-size: 12px; }
-.xp-meta { display: flex; flex-direction: column; gap: 4px; min-width: 110px; }
-.xp-meta b { font-size: 12px; }
 .xp-bar { height: 5px; background: var(--line); border-radius: 99px; overflow: hidden; }
 .xp-bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--yellow), #f29d38); border-radius: inherit; transition: width .6s; }
 .xp-count { font-weight: 700; color: var(--ink-3); }
@@ -857,8 +853,9 @@ body[data-riding='1'] .fps { top: 66px; }
   .search { order: 3; flex: 1 1 0; min-width: 0; }
   .search input { padding: 10px 12px; font-size: 16px; } /* 16px: iOS doesn't zoom on focus */
   .search-list { position: fixed; left: 8px; right: 8px; top: calc(60px + env(safe-area-inset-top)); min-width: 0; max-height: 60dvh; }
-  .xp-chip { order: 4; margin-left: 0; padding: 4px; gap: 6px; }
-  .xp-chip .lv { padding: 6px 7px; }
+  .xp-wrap { order: 4; margin-left: 0; }
+  .xp-chip { padding: 4px; gap: 6px; }
+  .xp-pop { position: fixed; top: 64px; right: 8px; left: 8px; width: auto; }
   .xp-count { display: none; }
   .nav { order: 10; flex: 1 1 100%; justify-content: space-between; overflow-x: auto; scrollbar-width: none; }
   .nav a { flex: 1 0 auto; text-align: center; padding: 8px 6px; font-size: 13.5px; }
@@ -1147,3 +1144,44 @@ button.g-phrase { border: 0; text-align: left; font-family: inherit; cursor: poi
 .game.themed .g-act-target { background: var(--g-dark); color: var(--g-dark-fg); }
 .game.themed .g-kiosk { background: var(--g-dark); color: var(--g-dark-fg); box-shadow: 0 30px 80px rgba(0,0,0,.35), inset 0 -5px 0 var(--g-accent); }
 .game.themed .g-kiosk .g-head .g-x { color: var(--g-dark-fg); background: rgba(255,255,255,.12); }
+
+/* Progress chip and "Your journey" popover */
+.xp-wrap { position: relative; margin-left: auto; }
+.xp-chip { display: flex; align-items: center; gap: 10px; border: 0; font: inherit; color: var(--ink); cursor: pointer; text-align: left; background: rgba(255,255,255,.92); backdrop-filter: blur(10px); padding: 5px 12px 5px 5px; border-radius: 14px; box-shadow: var(--shadow); transition: box-shadow .15s; }
+.xp-chip:hover, .xp-chip.open { box-shadow: var(--shadow), inset 0 0 0 2px var(--yellow); }
+.xp-chip:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
+.xp-ring { position: relative; width: 38px; height: 38px; display: grid; place-items: center; flex: none; }
+.xp-ring svg { position: absolute; inset: 0; transform: rotate(-90deg); }
+.xp-ring circle { fill: none; stroke-width: 4; }
+.xp-ring .bg { stroke: var(--line); }
+.xp-ring .fg { stroke: #f29d38; stroke-linecap: round; transition: stroke-dashoffset .6s; }
+.xp-ring b { position: relative; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--yellow); color: #4a3700; font-size: 12.5px; font-weight: 800; }
+.xp-meta { display: flex; flex-direction: column; gap: 2px; min-width: 120px; }
+.xp-meta b { font-size: 12.5px; white-space: nowrap; }
+.xp-meta small { font-size: 11px; color: var(--ink-3, #6b7280); white-space: nowrap; }
+.xp-pop { position: absolute; top: calc(100% + 8px); right: 0; width: 320px; z-index: 45; background: #fff; border-radius: 18px; box-shadow: 0 20px 50px rgba(0,0,0,.2); padding: 16px; display: grid; gap: 12px; animation: rise .2s; }
+.xp-pop-head { display: flex; gap: 12px; align-items: center; }
+.xp-big { font-size: 34px; width: 54px; height: 54px; border-radius: 16px; display: grid; place-items: center; background: linear-gradient(135deg, #fff4cc, #fde68a); flex: none; }
+.xp-pop-head > div { display: grid; gap: 4px; flex: 1; }
+.xp-pop-head b { font-size: 17px; }
+.xp-pop-head small { font-size: 11.5px; color: var(--ink-3, #6b7280); }
+.xp-pop .xp-bar { height: 7px; }
+.xp-ladder { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+.xp-ladder li { display: grid; justify-items: center; gap: 3px; font-size: 10px; line-height: 1.2; text-align: center; color: var(--ink-3, #6b7280); padding: 6px 2px; border-radius: 10px; }
+.xp-ladder li span { font-size: 18px; filter: grayscale(1); opacity: .5; }
+.xp-ladder li.past span { filter: none; opacity: .8; }
+.xp-ladder li.now { background: #fff7d6; color: var(--ink); font-weight: 700; box-shadow: inset 0 0 0 1.5px var(--yellow); }
+.xp-ladder li.now span { filter: none; opacity: 1; }
+.xp-pop h4 { margin: 2px 0 -4px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3, #6b7280); }
+.xp-cities { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.xp-cities li { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 10px; background: var(--paper-2); font-size: 13px; }
+.xp-cities .em { font-size: 16px; }
+.xp-tags { margin-left: auto; display: flex; gap: 6px; }
+.xp-tags em { font-style: normal; font-size: 11.5px; font-weight: 600; background: #fff; padding: 2px 7px; border-radius: 99px; }
+.xp-tags em.soon { opacity: .55; }
+.xp-continue { display: block; text-align: center; padding: 11px; border-radius: 12px; background: linear-gradient(180deg, #ff6a4d, #c8302a); color: #fff; font-weight: 800; text-decoration: none; }
+@media (max-width: 720px) {
+  .xp-meta, .xp-count { display: none; }
+  .xp-chip { padding: 4px; }
+  .xp-pop { position: fixed; top: 64px; right: 8px; left: 8px; width: auto; max-height: calc(100dvh - 80px); overflow-y: auto; }
+}

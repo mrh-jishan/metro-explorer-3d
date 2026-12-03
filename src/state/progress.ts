@@ -1,7 +1,8 @@
 import { computed, effect, signal } from '@preact/signals';
 
 const KEY = 'jx-progress-v2';
-const RANKS = ['Fresh arrival', 'Curious traveller', 'Confident commuter', 'Station master', 'Local legend'];
+export const RANKS = ['Fresh arrival', 'Curious traveller', 'Confident commuter', 'Station master', 'Local legend'];
+export const RANK_ICONS = ['🧳', '🗺️', '🚇', '🎩', '🏆'];
 export const XP_PER_LEVEL = 200;
 
 export interface MissionResult { xp: number; stars: number }
