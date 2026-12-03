@@ -1,4 +1,4 @@
-import type { BoxDef, InteractableDef, LocationDef, PropDef, SignDef, WalkerDef, ZoneDef } from '../types';
+import type { BoxDef, InteractableDef, LocationDef, PropDef, SignDef, WalkerDef, ZoneDef, UiTheme } from '../types';
 
 /**
  * Airport arrivals, in the order you meet them: immigration, baggage claim
@@ -12,6 +12,13 @@ export interface AirportTheme {
   /** Secondary signs (services). */
   sign2: string; sign2Fg: string;
   floor: number; wall: number;
+}
+
+const lum = (hex: string) => { const n = parseInt(hex.slice(1), 16); return 0.2126 * (n >> 16) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255); };
+/** The game interface in an airport's colours: its dark sign colour and its bright one. */
+export function uiFrom(t: AirportTheme): UiTheme {
+  const [dark, bright] = lum(t.sign) < lum(t.sign2) ? [[t.sign, t.signFg], [t.sign2, t.sign2Fg]] : [[t.sign2, t.sign2Fg], [t.sign, t.signFg]];
+  return { dark: dark[0], darkFg: dark[1], accent: bright[0], accentFg: bright[1] };
 }
 
 const sign = (t: AirportTheme, at: SignDef['at'], text: string, sub?: string, o: Partial<SignDef> = {}): SignDef => ({ at, size: [4.4, 0.8], text, sub, bg: t.sign, fg: t.signFg, ...o });
@@ -41,8 +48,8 @@ export function immigrationHall(o: {
 }): LocationDef {
   const t = o.t;
   const props: PropDef[] = [
-    { kind: 'stanchions', at: [-8, 3], length: 8, count: 4, color: 0x1e3a8a },
-    { kind: 'stanchions', at: [9, 3], length: 8, count: 2, color: 0x1e3a8a },
+    { kind: 'stanchions', at: [-8, 3], length: 8, count: 5, color: 0x1e3a8a },
+    { kind: 'stanchions', at: [9, 3], length: 8, count: 3, color: 0x1e3a8a },
     ...[-14, -10.8, -7.6, -4.4].map((x, i): PropDef => ({ kind: 'booth', at: [x, -4], text: String(i + 1) })),
     ...[6, 9.2, 12.4].map((x, i): PropDef => ({ kind: 'booth', at: [x, -4], text: String(i + 5) })),
     { kind: 'plant', at: [-18, 12] }, { kind: 'plant', at: [18, 12] },
@@ -65,7 +72,7 @@ export function immigrationHall(o: {
   if (o.egates) signs.push(sign(t, [0.4, 4.6, 7.6], o.egates.text, o.egates.sub, { rotY: Math.PI, size: [4.6, 0.9] }));
   if (o.kiosks) signs.push(sign(t, [-12, 3.6, 10.4], o.kiosks.text, o.kiosks.sub, { rotY: Math.PI, size: [5, 0.8], bg: t.sign2, fg: t.sign2Fg }));
   const interactables: InteractableDef[] = [
-    { id: 'officer', kind: 'npc', script: o.script, at: [-8, -2.4], label: 'Go to the officer', radius: 1.8, ...(o.formDesk ? { requires: 'docs', blockedSay: 'Get your entry documents ready first: Visit Japan Web QR, or the paper forms at the desk on the left.' } : {}) },
+    { id: 'officer', kind: 'npc', script: o.script, at: [-8, -2.4], label: 'Go to the officer', radius: 1.8, queue: 'queue', ...(o.formDesk ? { requires: 'docs', blockedSay: 'Get your entry documents ready first: Visit Japan Web QR, or the paper forms at the desk on the left.' } : {}) },
     { id: 'next', kind: 'door', at: [0, -13.6], label: o.nextLabel, to: o.next, radius: 2.4, requires: 'immigration', blockedSay: 'Clear immigration first.' },
   ];
   if (o.egates) interactables.push({ id: 'egates', kind: 'npc', script: `${o.script}-egate`, at: [0.4, -2.4], label: 'Use an ePassport gate', radius: 1.6 });
@@ -74,14 +81,15 @@ export function immigrationHall(o: {
     props.push({ kind: 'kiosk', at: [-15, 9], rotY: Math.PI, text: o.formDesk.text, sub: o.formDesk.sub, accent: 0x334155, width: 3.4 });
     interactables.push({ id: 'forms', kind: 'npc', script: o.formDesk.script, at: [-15, 7.6], label: 'Entry documents (form desk)', radius: 2 });
   }
-  const zones: ZoneDef[] = [{ id: 'residents', at: [9, 4], size: [5, 6] }, { id: 'visitors', at: [-8, 4], size: [6, 6] }];
+  // 'queue': the middle lane of the visitors' line, reachable only by walking the line.
+  const zones: ZoneDef[] = [{ id: 'residents', at: [9, 4], size: [5, 6] }, { id: 'visitors', at: [-8, 4], size: [6, 6] }, { id: 'queue', at: [-8, 3], size: [0.8, 5] }];
   return {
     id: o.id, name: o.name, nameLocal: o.local, size: [40, 30], floor: t.floor, wall: t.wall, ceiling: 7, ambient: 'hall', announce: o.announce,
     spawns: { gate: { at: [0, 9.5], heading: 0 } },
     boxes, signs, props, interactables, zones,
     standing: [
       ...[-14, -10.8, -7.6, -4.4, 6, 9.2, 12.4].map((x) => ({ at: [x, -4.6] as [number, number], heading: Math.PI, staff: true })),
-      ...[-9.2, -7.8, -6.6, 8.4, 9.8].map((x, i) => ({ at: [x, 1 + (i % 3) * 1.4] as [number, number], heading: 0, shirt: [0x334155, 0x9f1239, 0x0e7490, 0xe2e8f0, 0x1f2937][i] })),
+      ...[-6.8, -5.6, -8, 9, 10.2].map((x, i) => ({ at: [x, [2.2, -0.2, 5.4, 1.2, 0][i]] as [number, number], heading: [Math.PI, 0, Math.PI, Math.PI, 0][i], shirt: [0x334155, 0x9f1239, 0x0e7490, 0xe2e8f0, 0x1f2937][i] })),
     ],
     walkers: crowd(5, [-12, 12], [6, -12], 1.0),
   };

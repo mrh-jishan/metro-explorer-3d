@@ -61,6 +61,13 @@ Live streams reconnect every 5 minutes (function time limit); caches live in
     our server (`/api/buildings/<source>/<x>/<y>`, `server/buildings.ts`), which
     fetches NYC Open Data or OpenStreetMap on demand, keeps only buildings,
     clips and packs them, and caches the result. Extruded in a worker.
+- **Airports:** real ground plans from OpenStreetMap (runways with edge and
+  centre lines, threshold markings and runway numbers, taxiways, aprons,
+  terminals) for Haneda, JFK, LaGuardia, London City, Itami and Gimpo
+  (`src/engine/layers/airports.ts`, data from `node scripts/import-airports.ts <city>`
+  into `src/cities/<id>/airports.json`). They stay visible with real buildings
+  on. Airports beyond the map (Narita, Heathrow, Incheon, Kansai) get a marker
+  on the map's edge pointing toward them, with the distance.
 - **Vehicles:** articulated trains in operator liveries with LED destination
   displays, Shinkansen with noses, buses, and road traffic in lanes
   (`src/engine/models.ts`).
@@ -88,6 +95,15 @@ visitors, with real phrases, real etiquette and the real train ride in between:
 | The Tube and a meal deal | London | contactless tap in/out, card clash, daily cap, stand on the right, mind the gap, queueing, meal deal, "You alright?" |
 | T-money and Myeong-dong | Seoul | global ATM, T-money from a convenience store (cash top-up), Line 4, pink seats, exit numbers, call bell, pay at the counter |
 
+- Finding it: ▶ Play in the top bar on every screen, the Play button on each
+  city's home panel, and a one-time welcome modal on a visitor's first load
+  (cities without missions point to Tokyo's).
+- Look and feel: airport missions take the airport's sign palette for the
+  interface (panel headers, place pill, toasts, highlights), e.g. Heathrow's
+  yellow and black, Japan's charcoal and yellow.
+- Fair play: ticket gate lines and e-gates have no gaps (flaps or glass are the
+  only way through), queues are closed serpentines, and officers send
+  queue-jumpers to the back of the line.
 - Controls: W A S D or the joystick to move; hold Shift, press R or 🏃 to run;
   drag or the arrow keys to turn and tilt the camera; mouse wheel, pinch or
   ＋/－ to zoom; V or 🎥 to switch views (Normal, Far, Overhead, Close);

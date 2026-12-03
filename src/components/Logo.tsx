@@ -23,11 +23,15 @@ export function LogoMark({ size = 34 }: { size?: number }) {
   );
 }
 
+/**
+ * The full logo as one image (mark + outlined wordmark, public/logo.svg); the
+ * name is its alt text. Phones get the mark alone.
+ */
 export function Logo() {
   return (
-    <span class="logo">
-      <LogoMark />
-      <span class="logo-text">Metro Explorer<span class="logo-3d">3D</span></span>
-    </span>
+    <picture class="logo">
+      <source media="(max-width: 720px)" srcSet="/logo-mark.svg" width={34} height={39} />
+      <img src="/logo.svg" alt="Metro Explorer 3D" width={188} height={39} decoding="async" />
+    </picture>
   );
 }

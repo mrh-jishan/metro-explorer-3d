@@ -48,6 +48,8 @@ export interface InteractableDef {
   label: string;
   /** door: location and spawn to go to. */
   to?: { location: string; spawn: string };
+  /** Must have walked the queue first (zone id; its flag zone:<id>). */
+  queue?: string;
   /** gate: index of the box that blocks the lane until it opens. */
   blocks?: number;
   gate?: GateDef;
@@ -103,6 +105,8 @@ export interface WalkerDef { path: V2[]; speed?: number; shirt?: number }
 export type Ambient = 'hall' | 'station' | 'platform' | 'street' | 'shop' | 'shrine' | 'restaurant' | 'subway';
 
 export interface LocationDef {
+  /** Interface colours here (overrides the mission's). */
+  ui?: UiTheme;
   id: string;
   name: string;
   nameLocal?: string;
@@ -303,7 +307,17 @@ export interface Ride {
 
 export interface Currency { symbol: string; minor: 0 | 2; code: string }
 
+/** Interface colours for a mission or place (airport wayfinding palettes). */
+export interface UiTheme {
+  /** Highlights: objective bar, focus rings, Run toggle (e.g. Japan's yellow). */
+  accent: string; accentFg: string;
+  /** Sign-like surfaces: panel headers, toasts, the interact button. */
+  dark: string; darkFg: string;
+}
+
 export interface GameMission {
+  /** Interface colours (airport missions use the airport's sign palette). */
+  ui?: UiTheme;
   id: string;
   city: string;
   title: string;

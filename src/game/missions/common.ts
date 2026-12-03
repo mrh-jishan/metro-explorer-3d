@@ -49,8 +49,15 @@ export const facade = (x: number, z: number, w: number, d: number, h: number, co
 /** Gate line across x = `x`: walls either side, cabinets, and flaps at the given z values (flaps are the first boxes returned). */
 export function gateLine(x: number, lanes: number[], halfDepth: number, flap: number, cabinet = 0x4b5563, wall = 0xd1d5db): BoxDef[] {
   const flaps: BoxDef[] = lanes.map((z) => ({ at: [x, 0.45, z], size: [0.15, 0.9, 1.8], color: flap, solid: true }));
-  const cab: BoxDef[] = [...lanes.map((z) => z - 1.1), lanes[lanes.length - 1] + 1.1].map((z) => ({ at: [x, 0.5, z], size: [1.6, 1, 0.3], color: cabinet, solid: true }));
+  // Cabinets fill every gap between flaps (and 0.35 m at each end), so the flaps are
+  // the only way through. One cabinet per gap keeps box indices stable (flaps first).
   const lo = lanes[0] - 1.25, hi = lanes[lanes.length - 1] + 1.25;
+  const edges = [lo, ...lanes.flatMap((z) => [z - 0.9, z + 0.9]), hi];
+  const cab: BoxDef[] = [];
+  for (let i = 0; i < edges.length; i += 2) {
+    const a = edges[i], b = Math.max(edges[i + 1], a + 0.05);
+    cab.push({ at: [x, 0.5, (a + b) / 2], size: [1.6, 1, b - a + 0.02], color: cabinet, solid: true });
+  }
   const walls: BoxDef[] = [
     { at: [x, 1.5, (-halfDepth + lo) / 2], size: [0.4, 3, lo + halfDepth], color: wall, solid: true },
     { at: [x, 1.5, (hi + halfDepth) / 2], size: [0.4, 3, halfDepth - hi], color: wall, solid: true },

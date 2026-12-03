@@ -6,6 +6,7 @@ import { DESTINATIONS, STATION_GUIDES } from './destinations';
 import { MISSIONS } from './missions';
 import { COSTS } from './costs';
 import network from './network.json';
+import airports from './airports.json';
 import terrain from './terrain.json';
 import plateau from './plateau.json';
 
@@ -21,6 +22,7 @@ const pack: CityPack = {
   costs: COSTS,
   throughServices: THROUGH_SERVICES,
   realBuildings: plateau.tilesets as unknown as CityPack['realBuildings'],
+  airports: airports as unknown as CityPack['airports'],
   home: { center: [35.6812, 139.7400], zoom: 1 },
 };
 

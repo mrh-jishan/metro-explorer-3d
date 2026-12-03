@@ -62,6 +62,13 @@ export const DESTINATIONS: Destination[] = [
     tips: ['Combine with the Tempozan Ferris Wheel next door.'],
   },
   {
+    id: 'itm', name: 'Itami Airport', nameLocal: '大阪国際空港 (伊丹)', kind: 'airport', pos: [34.7855, 135.4382], radius: 1500, height: 0,
+    model: { archetype: 'none' },
+    blurb: 'Osaka\'s domestic airport, just north of the city. International flights use Kansai Airport.',
+    facts: { 'To Umeda': 'Airport Limousine Bus to Osaka Station ≈ ¥700, about 25 to 30 min', 'Monorail': 'Osaka Monorail to Hotarugaike (Hankyu) or Senri-Chūō' },
+    tips: ['Flying in from Tokyo? Itami is far closer to central Osaka than Kansai Airport.'],
+  },
+  {
     id: 'kix', name: 'Kansai Airport', nameLocal: '関西国際空港', kind: 'airport', pos: [34.4342, 135.2328], radius: 0, height: 0, offMap: true,
     model: { archetype: 'airport', scale: 4 },
     blurb: 'Osaka\'s main international airport, on an island in Osaka Bay, about 50 km from the centre.',

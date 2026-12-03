@@ -1,5 +1,6 @@
-import { GAME_INFO } from '../game/cities';
-import { progress } from '../state/progress';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { createPortal } from 'preact/compat';
+import { GAME_CITIES, GAME_INFO } from '../game/cities';
 import { cityPack, network } from '../state/city';
 import { href } from '../state/ui';
 import { availableCities } from '../state/city';
@@ -9,11 +10,11 @@ export function Home() {
   const pack = cityPack.value, net = network.value;
   if (!pack || !net) return null;
   const featured = pack.missions.slice(0, 4);
+  const hasGame = GAME_CITIES.has(pack.meta.id);
   const km = Math.round(net.lines.reduce((a, l) => a + l.net.length, 0) / 1000);
   return (
     <section class="home-panel" aria-labelledby="home-title">
       <div class="home-inner">
-        <GameHero city={pack.meta.id} cityName={pack.meta.name} />
         <div class="eyebrow"><span class="dot-red" />{pack.meta.name} · {pack.meta.nameLocal}</div>
         <h1 id="home-title">Your first adventure<br />in {pack.meta.name}</h1>
         <p class="lede">Explore the real {pack.meta.name} rail network in 3D, plan journeys with live data, {pack.missions.length ? <>and practise everyday situations <b>before</b> you arrive.</> : 'and ride any train through the city.'}</p>
@@ -24,7 +25,8 @@ export function Home() {
           <div><b>{pack.destinations.length}</b><span>destinations</span></div>
         </div>
         <div class="cta-row">
-          <a class="btn primary" href={href('explore')}>Explore in 3D</a>
+          {hasGame && <a class="btn primary play-cta" href={href('play')}><span>▶ Play <span class="cta-long">the travel </span>game</span></a>}
+          <a class={`btn ${hasGame ? 'ghost' : 'primary'}`} href={href('explore')}>Explore in 3D</a>
           <a class="btn ghost" href={href('plan')}>Plan a journey</a>
         </div>
 
@@ -39,42 +41,62 @@ export function Home() {
         <div class="mlist">{featured.map((m) => <MissionCard key={m.id} mission={m} compact />)}</div>
         <p class="attrib">Rail and map data © OpenStreetMap contributors (ODbL), imported {pack.network.generated}.</p>
       </div>
+      <GameIntro city={pack.meta.id} cityName={pack.meta.name} />
     </section>
   );
 }
 
+const INTRO_KEY = 'mx-game-intro-seen';
+
 /**
- * The travel game, front and centre: what you practise, your progress and one
- * button straight into the next unfinished mission. Cities without missions
- * point to Tokyo's.
+ * First visit only: a small modal that tells people the travel game exists.
+ * Dismissed (or played) once, it never shows again; the Play button and the
+ * top bar tab stay as the everyday way in. Cities without missions offer Tokyo's.
  */
-function GameHero({ city, cityName }: { city: string; cityName: string }) {
+function GameIntro({ city, cityName }: { city: string; cityName: string }) {
+  const [open, setOpen] = useState(false);
+  const playRef = useRef<HTMLAnchorElement>(null);
+  useEffect(() => {
+    let seen = true;
+    try { seen = localStorage.getItem(INTRO_KEY) === '1'; } catch { /* private mode: don't nag */ }
+    if (seen) return;
+    const t = window.setTimeout(() => setOpen(true), 1200);
+    return () => clearTimeout(t);
+  }, []);
+  const close = () => { setOpen(false); try { localStorage.setItem(INTRO_KEY, '1'); } catch { /* ignore */ } };
+  useEffect(() => {
+    if (!open) return;
+    playRef.current?.focus();
+    const kd = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
+    window.addEventListener('keydown', kd);
+    return () => window.removeEventListener('keydown', kd);
+  }, [open]);
+  if (!open) return null;
   const here = GAME_INFO[city];
   const gameCity = here ? city : 'tokyo';
   const info = here ?? GAME_INFO.tokyo;
-  const done = progress.value.done;
-  const finished = info.missions.filter(([id]) => done[`${gameCity}/${id}`]).length;
-  const next = info.missions.find(([id]) => !done[`${gameCity}/${id}`]) ?? info.missions[0];
-  const total = Object.values(GAME_INFO).reduce((a, c) => a + c.missions.length, 0);
-  return (
-    <section class="game-hero" aria-label="Travel game">
-      <div class="gh-art" aria-hidden="true">
-        <span class="gh-scene">{next[2]}</span>
-        <span class="gh-float a">🛂</span><span class="gh-float b">🏧</span><span class="gh-float c">🎫</span><span class="gh-float d">🚆</span>
-      </div>
-      <div class="gh-body">
-        <div class="gh-eyebrow"><span class="gh-new">New</span> Travel game · 3D · {total} missions</div>
-        <h2>{here ? <>Practise your first day in {cityName}</> : <>Practise arriving in Japan</>}</h2>
-        <p>{info.pitch}</p>
-        <div class="gh-skills">{info.skills.map((s) => <span key={s}>{s}</span>)}</div>
-        <div class="gh-cta">
-          <a class="gh-play" href={`#/${gameCity}/play/${next[0]}`}>
-            <span class="gh-tri">▶</span>
-            <span><b>{finished ? 'Continue' : 'Play'}: {next[1]}</b><small>{here ? `${finished}/${info.missions.length} missions done · about 15 min` : `Tokyo · ${cityName} missions coming soon`}</small></span>
-          </a>
-          <a class="gh-all" href={`#/${gameCity}/play`}>All missions →</a>
+  const [id, title] = info.missions[0];
+  // Rendered on <body>: the home panel's blur would otherwise trap a fixed overlay inside it.
+  return createPortal(
+    <div class="gi-backdrop" onClick={(e) => { if (e.target === e.currentTarget) close(); }}>
+      <div class="gi-modal" role="dialog" aria-modal="true" aria-labelledby="gi-title" style={{ '--gi-from': info.theme.from, '--gi-to': info.theme.to } as Record<string, string>}>
+        <button class="gi-x" aria-label="Close" onClick={close}>✕</button>
+        <div class="gi-art" aria-hidden="true">
+          <span class="gi-plane">✈️</span>
+          <span class="gi-scene">{info.theme.scene}</span>
+          <div class="gi-steps">{['🛂', '🏧', '🎫', '🚆'].map((e) => <span key={e}>{e}</span>)}</div>
+        </div>
+        <div class="gi-body">
+          <div class="gi-eyebrow">New · Travel game</div>
+          <h2 id="gi-title">{here ? `Practise your first day in ${cityName}` : 'Practise arriving in Japan'}</h2>
+          <p>{info.pitch}</p>
+          <div class="gi-skills">{info.skills.slice(0, 5).map((s) => <span key={s}>{s}</span>)}</div>
+          <a ref={playRef} class="gi-play" href={`#/${gameCity}/play/${id}`} onClick={close}>▶ Play: {title}</a>
+          <button class="gi-later" onClick={close}>Maybe later</button>
+          <small class="gi-hint">{here ? 'You can always start it from ▶ Play in the top bar.' : `${cityName} missions are coming soon. Start in Tokyo meanwhile.`}</small>
         </div>
       </div>
-    </section>
+    </div>,
+    document.body,
   );
 }

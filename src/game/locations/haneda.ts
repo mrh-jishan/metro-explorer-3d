@@ -1,5 +1,5 @@
 import type { BoxDef, LocationDef, SignDef } from '../types';
-import { arrivalsHall, baggageHall, immigrationHall, type AirportTheme } from './airports';
+import { arrivalsHall, baggageHall, immigrationHall, uiFrom, type AirportTheme } from './airports';
 import { gateLine } from '../missions/common';
 
 /**
@@ -9,6 +9,8 @@ import { gateLine } from '../missions/common';
  * to the Keikyu station (B1). Signage: white on charcoal, yellow highlights.
  */
 const HND: AirportTheme = { sign: '#2b2b2b', signFg: '#ffffff', sign2: '#f5c400', sign2Fg: '#1d2a2f', floor: 0xe3ded3, wall: 0xf3f1ec };
+/** The game interface in Haneda's sign colours. */
+export const HND_UI = uiFrom(HND);
 const KEIKYU = '#d6202b';
 
 export const HND_IMM = immigrationHall({

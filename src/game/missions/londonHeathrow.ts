@@ -1,5 +1,5 @@
 import type { GameMission, LocationDef, Script, SignDef } from '../types';
-import { arrivalsHall, baggageHall, immigrationHall, type AirportTheme } from '../locations/airports';
+import { arrivalsHall, baggageHall, immigrationHall, uiFrom, type AirportTheme } from '../locations/airports';
 import { atmScript, gateLine, labelAmounts } from './common';
 
 /**
@@ -136,6 +136,7 @@ const PADDINGTON: LocationDef = {
 };
 
 export const LONDON_HEATHROW: GameMission = {
+  ui: uiFrom(LHR),
   id: 'london-heathrow', city: 'london', title: 'Landing at Heathrow', icon: '🛬', minutes: 15, xp: 400,
   blurb: 'ePassport gates, green channel, the "home currency" ATM trap, Elizabeth line or Heathrow Express.',
   intro: 'Your flight NH 211 from Tokyo just landed at Heathrow Terminal 2. Get through the UK Border, reclaim your bag, choose the right customs channel, get cash without the conversion trap, and take the train to Paddington: cheaper Elizabeth line or faster Heathrow Express.',

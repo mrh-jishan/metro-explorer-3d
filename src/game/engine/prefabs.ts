@@ -285,22 +285,39 @@ function egate(p: PropDef): Built {
 }
 
 function stanchions(p: PropDef): Built {
-  // Zigzag queue: `count` lanes, each `length` long, 1.2 m apart.
+  /*
+   * Serpentine queue: `count` corridors (1.2 m wide, `length` long) joined at
+   * alternate ends. One entrance at the back (+z) of the first corridor and one
+   * exit at the front (-z) of the last; every belt is solid, so the line can't
+   * be cut. Use an odd count so the exit faces the front.
+   */
   const k = new Kit();
-  const L = p.length ?? 8, n = p.count ?? 3;
-  const post = new THREE.CylinderGeometry(0.03, 0.03, 0.95, 8);
-  const base = new THREE.CylinderGeometry(0.16, 0.16, 0.03, 16);
+  const L = p.length ?? 8, n = p.count ?? 3, w = 1.2, hl = L / 2;
+  const x0 = -n * w / 2;
   const pm = lam(0x9ca3af), belt = lam(p.color ?? 0x1e3a8a);
-  for (let lane = 0; lane <= n; lane++) {
-    const x = (lane - n / 2) * 1.2;
-    for (let z = -L / 2; z <= L / 2 + 0.01; z += 2) {
-      const m = new THREE.Mesh(post, pm); m.position.set(x, 0.48, z); k.add(m);
-      const b = new THREE.Mesh(base, pm); b.position.set(x, 0.015, z); k.add(b);
-    }
-    // Belts between posts, leaving alternate ends open (zigzag).
-    const open = lane % 2 ? -1 : 1;
-    const len = L - 1.2;
-    k.box(0.03, 0.05, len, x, 0.9, -open * 0.6, belt, lane === 0 || lane === n);
+  const post = new THREE.CylinderGeometry(0.03, 0.03, 0.95, 8), base = new THREE.CylinderGeometry(0.16, 0.16, 0.03, 16);
+  const postAt = (x: number, z: number) => { const m = new THREE.Mesh(post, pm); m.position.set(x, 0.48, z); k.add(m); const b = new THREE.Mesh(base, pm); b.position.set(x, 0.015, z); k.add(b); };
+  // A belt from (xa, za) to (xb, zb) along one axis, with posts at both ends.
+  const run = (xa: number, za: number, xb: number, zb: number) => {
+    const lx = Math.abs(xb - xa), lz = Math.abs(zb - za);
+    if (lx < 0.05 && lz < 0.05) return;
+    k.box(Math.max(lx, 0.05), 0.05, Math.max(lz, 0.05), (xa + xb) / 2, 0.9, (za + zb) / 2, belt, false);
+    // Solid as a thin wall up to the belt (the capsule can't slip under).
+    k.solids.push({ c: new THREE.Vector3((xa + xb) / 2, 0.5, (za + zb) / 2), s: new THREE.Vector3(Math.max(lx, 0.08), 1, Math.max(lz, 0.08)) });
+    postAt(xa, za); postAt(xb, zb);
+  };
+  const turn = 1.1; // gap where corridors join
+  for (let i = 0; i <= n; i++) {
+    const x = x0 + i * w;
+    if (i === 0 || i === n) { run(x, -hl, x, hl); continue; }
+    // Corridor i-1 runs to the front when i-1 is even, so it joins corridor i there.
+    if ((i - 1) % 2 === 0) run(x, -hl + turn, x, hl); else run(x, -hl, x, hl - turn);
+  }
+  // Ends: closed except the entrance (corridor 0, back) and the exit (corridor n-1, front).
+  for (let c = 0; c < n; c++) {
+    const xa = x0 + c * w, xb = xa + w;
+    if (c !== 0) run(xa, hl, xb, hl);
+    if (c !== n - 1) run(xa, -hl, xb, -hl);
   }
   return k.done(p);
 }

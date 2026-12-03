@@ -136,8 +136,8 @@ export const DESTINATIONS: Destination[] = [
     tips: ['The Tokyo National Museum is at the north end of the park.'],
   },
   {
-    id: 'haneda', name: 'Haneda Airport', nameLocal: '羽田空港', kind: 'airport', pos: [35.54936, 139.77984], radius: 900, height: 40,
-    model: { archetype: 'airport', scale: 6, params: { big: true } },
+    id: 'haneda', name: 'Haneda Airport', nameLocal: '羽田空港', kind: 'airport', pos: [35.54936, 139.77984], radius: 2400, height: 0,
+    model: { archetype: 'none' },
     blurb: 'The closest airport to the city: 15 to 30 minutes to central Tokyo by train.',
     facts: { 'To the city': 'Keikyū to Shinagawa ≈ ¥330, Monorail to Hamamatsuchō ≈ ¥520', Taxi: 'Fixed fares to central Tokyo ≈ ¥7,000 to ¥10,000' },
     tips: ['Landing late? Trains stop around midnight, so check the last train.', 'Pick up a Welcome Suica or set up a mobile Suica on arrival.'],

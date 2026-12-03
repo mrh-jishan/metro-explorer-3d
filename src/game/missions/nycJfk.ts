@@ -1,5 +1,5 @@
 import type { GameMission, LocationDef, SignDef } from '../types';
-import { arrivalsHall, baggageHall, immigrationHall, type AirportTheme } from '../locations/airports';
+import { arrivalsHall, baggageHall, immigrationHall, uiFrom, type AirportTheme } from '../locations/airports';
 import { atmScript, gateLine, labelAmounts } from './common';
 import { MIDTOWN } from './nycSubway';
 
@@ -102,6 +102,7 @@ const JAMAICA: LocationDef = {
 };
 
 export const NYC_JFK: GameMission = {
+  ui: uiFrom(JFK),
   id: 'nyc-jfk', city: 'nyc', title: 'Landing at JFK', icon: '🛬', minutes: 15, xp: 400,
   blurb: 'CBP passport control, customs, a bank ATM, the AirTrain and the E train into Manhattan.',
   intro: 'Your flight JL 4 from Tokyo just landed at JFK Terminal 4. Get through passport control and customs, grab a little cash, take the AirTrain to Jamaica and the E train to Times Square.',

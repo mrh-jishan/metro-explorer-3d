@@ -5,6 +5,7 @@ import { DESTINATIONS, STATION_GUIDES } from './destinations';
 import { COSTS } from './costs';
 import { MISSIONS } from './missions';
 import network from './network.json';
+import airports from './airports.json';
 import terrain from './terrain.json';
 
 const pack: CityPack = {
@@ -19,6 +20,7 @@ const pack: CityPack = {
   costs: COSTS,
   throughServices: THROUGH_SERVICES,
   footprints: { source: 'osm', estimateHeightM: 14 },
+  airports: airports as unknown as CityPack['airports'],
   home: { center: [37.5547, 126.9707], zoom: 1 },
 };
 

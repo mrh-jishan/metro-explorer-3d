@@ -1,5 +1,5 @@
 import type { GameMission, LocationDef, SignDef } from '../types';
-import { arrivalsHall, baggageHall, immigrationHall, type AirportTheme } from '../locations/airports';
+import { arrivalsHall, baggageHall, immigrationHall, uiFrom, type AirportTheme } from '../locations/airports';
 import { atmScript, gateLine, labelAmounts } from './common';
 
 /**
@@ -106,6 +106,7 @@ const SEOUL_ARRIVE: LocationDef = {
 };
 
 export const SEOUL_INCHEON: GameMission = {
+  ui: uiFrom(ICN),
   id: 'seoul-incheon', city: 'seoul', title: 'Landing at Incheon', icon: '🛬', minutes: 15, xp: 400,
   blurb: 'Immigration, customs, Global ATM, T-money at CU, AREX all-stop or Express to Seoul Station.',
   intro: 'Your flight OZ 201 just landed at Incheon Terminal 1. Clear immigration and customs, get won from a Global ATM, buy a T-money card at the convenience store, and take the Airport Railroad (AREX) to Seoul Station.',

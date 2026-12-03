@@ -378,6 +378,9 @@ export const ARCHETYPES: Record<string, Archetype> = {
     for (const x of [-2.6, 0, 2.6]) box(g, 0.15, 0.9, 0.15, 0x9aa5ab, x, 0.5, 0);
   },
 
+  /** Drawn by the airports layer from real OSM data: only the label and pick remain. */
+  none() {},
+
   airport(g, _water, p) {
     const big = !!p.big;
     const W = big ? 26 : 18, D = big ? 15 : 11;

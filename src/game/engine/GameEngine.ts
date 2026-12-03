@@ -355,6 +355,10 @@ export class GameEngine {
     this.timers.push(window.setTimeout(() => { if (this.world !== world) return; c.setEnabled(true); if (mesh) mesh.visible = true; }, ms));
   }
 
+  private dbgMove: { x: number; z: number } | null = null;
+  /** Tests: walk in a world direction (x, z) until called with (0, 0). */
+  debugMove(x: number, z: number) { this.dbgMove = x || z ? { x, z } : null; }
+
   /** Move the player (tests and debugging). */
   teleport(x: number, z: number, heading = this.heading) {
     this.body?.setTranslation({ x, y: HALF + RADIUS + 0.02, z }, true);
@@ -389,9 +393,10 @@ export class GameEngine {
     // The camera sits at (sin yaw, cos yaw) from the player and looks at them:
     // forward on the floor is the opposite, right is forward turned 90°.
     const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
-    const mvx = fx * move.y - fz * move.x, mvz = fz * move.y + fx * move.x;
+    const dm = this.dbgMove;
+    const mvx = dm ? dm.x : fx * move.y - fz * move.x, mvz = dm ? dm.z : fz * move.y + fx * move.x;
     const want = Math.hypot(mvx, mvz) > 0.05;
-    const target = want ? (run ? RUN : WALK) * Math.min(1, Math.hypot(move.x, move.y)) : 0;
+    const target = want ? (run ? RUN : WALK) * Math.min(1, dm ? 1 : Math.hypot(move.x, move.y)) : 0;
     this.speed += (target - this.speed) * Math.min(1, dt * 10);
     if (want) {
       const h = Math.atan2(-mvx, -mvz);

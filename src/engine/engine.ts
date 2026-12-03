@@ -9,6 +9,7 @@ import { buildTransit, type LiveFrame, type TransitLayer } from './layers/transi
 import { buildBuildings } from './layers/buildings';
 import { buildTraffic, type TrafficLayer } from './layers/traffic';
 import { buildDestinations, type DestinationLayer } from './layers/destinations';
+import { buildAirports, type AirportLayer } from './layers/airports';
 import { buildLabels, type Pick } from './layers/labels';
 import { RealBuildings } from './layers/realBuildings';
 import { FootprintBuildings } from './layers/footprintBuildings';
@@ -127,6 +128,7 @@ export function createEngine(container: HTMLElement, labelLayer: HTMLElement, ho
   let dests: DestinationLayer | null = null;
   let buildings: THREE.Group | null = null;
   let realBuildings: RealBuildings | FootprintBuildings | null = null;
+  let airports: AirportLayer | null = null;
   let realOn = false;
   let realSwitchT = 0;
   let procHeights: HeightField | null = null;
@@ -327,7 +329,7 @@ export function createEngine(container: HTMLElement, labelLayer: HTMLElement, ho
     // Swap the generated city out only once real buildings around the focus are loaded.
     // Hysteresis: switch only after the new state has held for 1.5 s (no flip-flopping).
     const wantShow = wantReal && !!realBuildings?.readyAt(focusPt);
-    if (wantShow !== realOn) { realSwitchT += dt; if (realSwitchT > 1.5 || !wantReal) { realOn = wantShow; realSwitchT = 0; dests?.setRealBuildings(realOn); } }
+    if (wantShow !== realOn) { realSwitchT += dt; if (realSwitchT > 1.5 || !wantReal) { realOn = wantShow; realSwitchT = 0; dests?.setRealBuildings(realOn); airports?.setRealBuildings(realOn); } }
     else realSwitchT = 0;
     const showReal = realOn;
     if (buildings) buildings.visible = layerState.buildings && !showReal;
@@ -381,11 +383,12 @@ export function createEngine(container: HTMLElement, labelLayer: HTMLElement, ho
       transit = buildTransit(network);
       traffic = buildTraffic(pack.terrain);
       dests = buildDestinations(pack);
+      airports = buildAirports(pack.airports ?? []);
       const bb = pack.network.bounds;
       procHeights = new HeightField(bb.minX * M, bb.minZ * M, bb.maxX * M, bb.maxZ * M);
       buildings = buildBuildings(pack, network, procHeights);
       if (realBuildings) realBuildings.heights = new HeightField(bb.minX * M, bb.minZ * M, bb.maxX * M, bb.maxZ * M);
-      cityRoot.add(terrain.group, buildings, traffic.group, transit.group, dests.group);
+      cityRoot.add(terrain.group, buildings, traffic.group, transit.group, dests.group, airports.group);
       if (realBuildings) cityRoot.add(realBuildings.root);
       scene.add(cityRoot);
       labels = buildLabels(labelLayer, pack, network, hooks.onPick);

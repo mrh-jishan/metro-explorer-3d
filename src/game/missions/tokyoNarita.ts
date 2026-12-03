@@ -1,5 +1,5 @@
 import type { GameMission, LocationDef, SignDef } from '../types';
-import { arrivalsHall, baggageHall, immigrationHall, type AirportTheme } from '../locations/airports';
+import { arrivalsHall, baggageHall, immigrationHall, uiFrom, type AirportTheme } from '../locations/airports';
 import { SHINJUKU } from '../locations/tokyo';
 import { atmScript, gateLine, labelAmounts } from './common';
 import { JA_PHRASES, JPY } from './tokyoArrival';
@@ -135,6 +135,7 @@ const SHINJUKU_NRT: LocationDef = {
 };
 
 export const TOKYO_NARITA: GameMission = {
+  ui: uiFrom(NRT),
   id: 'tokyo-narita', city: 'tokyo', title: 'Landing at Narita', icon: '🛬', minutes: 20, xp: 400,
   blurb: "Visit Japan Web or paper forms, customs, then N'EX, Skyliner or Keisei Limited Express into Tokyo.",
   intro: 'Your flight JL 61 from Los Angeles just landed at Narita Terminal 1, about 60 km from central Tokyo. Get your entry documents ready, clear immigration and customs, then pick your train: the direct Narita Express to Shinjuku, or Keisei to Nippori and the Yamanote Line.',

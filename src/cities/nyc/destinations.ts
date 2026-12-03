@@ -22,9 +22,12 @@ export const DESTINATIONS: Destination[] = [
   { id: 'one-wtc', name: 'One World Trade Center', nameLocal: 'One WTC', kind: 'tower', pos: [40.7127, -74.0134], radius: 70, height: 541, model: { archetype: 'skyscraper', scale: 1, params: { height: 54, width: 6, color: '#a9c1cf', crown: true } },
     blurb: 'The tallest building in the Western Hemisphere, with One World Observatory.', facts: { 'Nearest stations': 'WTC Cortlandt (1), Chambers St (A C), WTC (E)', Entry: 'Observatory ≈ $45+' },
     tips: ['The 9/11 Memorial pools next door are free to visit.'] },
-  { id: 'jfk', name: 'JFK Airport', nameLocal: 'JFK', kind: 'airport', pos: [40.6413, -73.7781], radius: 0, height: 0, offMap: true, model: { archetype: 'airport', scale: 4 },
-    blurb: 'New York\'s main international airport.', facts: { 'To Manhattan': 'AirTrain ($8.50) + E or A train ($2.90), about 60 to 75 min', Taxi: 'Flat fare to Manhattan ≈ $70 plus tolls and tip' },
+  { id: 'jfk', name: 'JFK Airport', nameLocal: 'JFK', kind: 'airport', pos: [40.6413, -73.7781], radius: 2000, height: 0, model: { archetype: 'none' },
+    blurb: 'New York\'s main international airport.', facts: { 'To Manhattan': 'AirTrain ($8.75) + E or A train ($2.90), about 60 to 75 min', Taxi: 'Flat fare to Manhattan ≈ $70 plus tolls and tip' },
     tips: ['Pay the subway with OMNY: tap a contactless card or phone at the turnstile.'] },
+  { id: 'lga', name: 'LaGuardia Airport', nameLocal: 'LGA', kind: 'airport', pos: [40.7769, -73.874], radius: 1200, height: 0, model: { archetype: 'none' },
+    blurb: 'New York\'s closest airport to Midtown, mostly US and Canada flights.', facts: { 'To the subway': 'Free Q70 LaGuardia Link bus to Jackson Heights (E, F, M, R, 7) or Woodside (7, LIRR)', Taxi: 'Metered to Midtown, often $40 to $60 plus tolls and tip' },
+    tips: ['The Q70 is fare-free: just board, then tap OMNY when you enter the subway.'] },
 ];
 
 export const STATION_GUIDES: Record<string, StationGuide> = {

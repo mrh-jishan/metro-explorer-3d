@@ -75,6 +75,13 @@ export function buildBuildings(pack: CityPack, net: Network, heights?: import('.
     const x = (d.pos[1] - proj[1]) * kx, z = -(d.pos[0] - proj[0]) * 110_574;
     stroke([[x, z], [x, z]], d.radius * 2);
   }
+  // Airports: no generated buildings on runways, taxiways or aprons.
+  for (const a of pack.airports ?? []) {
+    for (const p of a.aprons) fill([p]);
+    for (const t of a.terminals) fill([t.pts]);
+    for (const r of a.runways) stroke(r.pts, r.w + 120);
+    for (const t of a.taxiways) stroke(t.pts, t.w + 30);
+  }
 
   // --- intensity fields on a coarse grid (5×5 cells)
   const CW = Math.ceil(W / 5), CH = Math.ceil(H / 5);

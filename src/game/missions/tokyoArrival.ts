@@ -1,4 +1,5 @@
 import type { GameMission, ScriptOption } from '../types';
+import { HND_UI } from '../locations/haneda';
 import { TOKYO_LOCATIONS } from '../locations/tokyo';
 import { atmScript, labelAmounts } from './common';
 import { japanEntryObjectives, japanEntryScripts, japanForms, traveller } from './japanEntry';
@@ -32,6 +33,7 @@ const atm = labelAmounts(atmScript({
 
 /** Tokyo arrival day: from the arrivals hall at Haneda to lunch in Shinjuku. */
 export const TOKYO_ARRIVAL: GameMission = {
+  ui: HND_UI,
   id: 'tokyo-arrival',
   city: 'tokyo',
   title: 'Arrival day in Tokyo',

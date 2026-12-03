@@ -6,7 +6,7 @@ import { M } from '../util';
 
 export type Pick = { kind: 'station' | 'place' | 'line'; id: string } | { kind: 'train'; id: string; line: string; dir: 0 | 1 } | { kind: 'point'; id: string; lat: number; lon: number };
 
-interface Label { el: HTMLButtonElement; pos: THREE.Vector3; priority: number; w: number; pick: Pick; minZoom: number; bus?: boolean }
+interface Label { el: HTMLButtonElement; pos: THREE.Vector3; priority: number; w: number; pick: Pick; minZoom: number; bus?: boolean; toward?: THREE.Vector3 }
 
 /**
  * DOM labels for stations and destinations, placed greedily by priority with
@@ -24,6 +24,23 @@ export function buildLabels(layer: HTMLElement, pack: CityPack, net: Network, on
     layer.appendChild(el);
     labels.push({ el, pos, priority, w: chars * 6.6 + 30, pick, minZoom });
   };
+  // Airports beyond the map: a marker on the map's edge pointing toward them, with the distance.
+  const b = pack.network.bounds, cx = (b.minX + b.maxX) / 2, cz = (b.minZ + b.maxZ) / 2;
+  const R = 6371, rad = Math.PI / 180;
+  const km = (a: [number, number], c: [number, number]) => 2 * R * Math.asin(Math.sqrt(Math.sin((c[0] - a[0]) * rad / 2) ** 2 + Math.cos(a[0] * rad) * Math.cos(c[0] * rad) * Math.sin((c[1] - a[1]) * rad / 2) ** 2));
+  for (const d of pack.destinations) {
+    if (!d.offMap || d.kind !== 'airport') continue;
+    const [ax, az] = proj.toXZ(d.pos);
+    const dx = ax - cx, dz = az - cz;
+    // Where the ray from the map centre leaves the bounds (inset 6%).
+    const hx = (b.maxX - b.minX) * 0.36, hz = (b.maxZ - b.minZ) * 0.36;
+    const t = Math.min(dx ? hx / Math.abs(dx) : Infinity, dz ? hz / Math.abs(dz) : Infinity);
+    const ex = cx + dx * t, ez = cz + dz * t;
+    const dist = Math.round(km(pack.home.center, d.pos));
+    make('t-dest k-airport t-edge', `<span class="ml-plane">✈</span><span class="ml-name">${d.name}</span><span class="ml-jp">${dist} km</span><span class="ml-arrow">➜</span>`,
+      new THREE.Vector3(ex * M, 3, ez * M), 58, { kind: 'place', id: d.id }, 0, d.name.length + 10);
+    labels[labels.length - 1].toward = new THREE.Vector3((ex + dx * 0.05) * M, 3, (ez + dz * 0.05) * M);
+  }
   for (const d of pack.destinations) {
     if (d.offMap) continue;
     const [x, z] = proj.toXZ(d.pos);
@@ -45,7 +62,7 @@ export function buildLabels(layer: HTMLElement, pack: CityPack, net: Network, on
   }
   labels.sort((a, b) => b.priority - a.priority);
 
-  const v = new THREE.Vector3();
+  const v = new THREE.Vector3(), v2 = new THREE.Vector3();
   const placed: [number, number, number, number][] = [];
   let selected: string | null = null;
   let hover: string | null = null;
@@ -77,6 +94,12 @@ export function buildLabels(layer: HTMLElement, pack: CityPack, net: Network, on
           lb.el.classList.toggle('selected', isSel);
           lb.el.classList.toggle('hover', lb.pick.id === hover);
           lb.el.style.zIndex = isSel ? '3' : '';
+          if (lb.toward) {
+            // Point the arrow at the airport, whatever the camera's angle.
+            const q = v2.copy(lb.toward).project(camera);
+            const qx = (q.x * 0.5 + 0.5) * w, qy = (-q.y * 0.5 + 0.5) * h;
+            lb.el.style.setProperty('--arrow', `${Math.atan2(qy - y, qx - x).toFixed(3)}rad`);
+          }
         }
       }
     },

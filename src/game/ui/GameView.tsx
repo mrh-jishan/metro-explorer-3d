@@ -178,6 +178,7 @@ function Mission({ mission: M }: { mission: GameMission }) {
   function use(it: InteractableDef) {
     if (!save.value) return;
     if (it.requires && it.blockedSay && !check(it.requires)) { say(it.blockedSay, 'info'); fx.sfx('fail'); return; }
+    if (it.queue && !check(`zone:${it.queue}`)) { say('Please join the back of the line. Queue-jumping is a big no-no.', 'bad'); fx.sfx('fail'); return; }
     if (it.sets) setFlag(it.sets);
     if (it.emote) fx.emote(it.emote);
     switch (it.kind) {
@@ -283,8 +284,12 @@ function Mission({ mission: M }: { mission: GameMission }) {
   const script = panel.value?.kind === 'script' ? M.scripts[panel.value.id] : null;
   const shelf = panel.value?.kind === 'shelf' ? M.catalogs?.[panel.value.id] : null;
 
+  // The interface takes the colours of where you are (an airport's sign palette).
+  const ui = loc?.ui ?? M.ui;
+  const uiVars = ui ? { '--g-accent': ui.accent, '--g-accent-fg': ui.accentFg, '--g-dark': ui.dark, '--g-dark-fg': ui.darkFg } as Record<string, string> : undefined;
+
   return (
-    <div class={`game${outside ? ' riding' : ''}`}>
+    <div class={`game${outside ? ' riding' : ''}${ui ? ' themed' : ''}`} style={uiVars}>
       <div class="game-canvas" ref={host} />
 
       {!outside && started && s && (

@@ -143,6 +143,16 @@ export interface CityMeta {
   allNight?: boolean;
 }
 
+/** An airport's ground plan in map metres (OSM, scripts/import-airports.ts). */
+export interface AirportPlan {
+  /** Matches a destination id. */
+  id: string;
+  runways: { pts: [number, number][]; w: number; ref?: string }[];
+  taxiways: { pts: [number, number][]; w: number }[];
+  aprons: [number, number][][];
+  terminals: { pts: [number, number][]; h: number }[];
+}
+
 export interface CityPack {
   meta: CityMeta;
   operators: Operator[];
@@ -161,6 +171,8 @@ export interface CityPack {
   extraFetchedAt?: string;
   /** Real footprints streamed from /api/buildings (cities without PLATEAU): NYC Open Data or OSM. */
   footprints?: { source: 'nyc' | 'osm'; estimateHeightM: number };
+  /** Airport ground plans drawn on the map. */
+  airports?: AirportPlan[];
   /** Map camera start. */
   home: { center: LatLon; zoom: number };
 }
