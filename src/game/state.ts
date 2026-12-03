@@ -85,7 +85,8 @@ export function fill(t: string, extra = 0): string {
 }
 
 /** Presentation hooks the game view registers (animation, sound, speech). */
-export const fx: { emote: (e: Emote) => void; sfx: (s: Sfx) => void; speak: (text: string, lang: string) => void; goto: (location: string, spawn: string) => void } = {
+export const fx: { emote: (e: Emote) => void; sfx: (s: Sfx) => void; speak: (text: string, lang: string) => void; goto: (location: string, spawn: string) => void; opengate: () => void } = {
+  opengate: () => {},
   emote: () => {}, sfx: () => {}, speak: () => {}, goto: () => {},
 };
 
@@ -113,6 +114,7 @@ export function run(effects: Effect[] | undefined, extra = 0): LogLine[] {
     if (e.log) out.push(e.log);
     if (e.say) say(fill(e.say, extra), e.tone ?? 'info');
     if (e.emote) fx.emote(e.emote);
+    if (e.opengate) setTimeout(() => fx.opengate(), 350);
     if (e.sfx) fx.sfx(e.sfx);
     if (e.speak) fx.speak(e.speak.text, e.speak.lang);
     if (e.goto) { const g = e.goto; setTimeout(() => fx.goto(g.location, g.spawn), 50); }

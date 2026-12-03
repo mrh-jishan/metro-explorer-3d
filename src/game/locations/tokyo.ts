@@ -154,11 +154,6 @@ export const KONBINI: LocationDef = {
   spawns: { door: { at: [0, 4.8], heading: 0 } },
   boxes: [
     // Shelves (onigiri cooler, drinks fridge, snacks) and the counter.
-    { at: [-6.5, 0.9, -3], size: [1, 1.8, 5], color: 0xe5e7eb, solid: true },
-    { at: [-6.5, 1.2, -3], size: [1.02, 0.08, 4.8], color: 0xf59e0b },
-    { at: [0, 0.75, -1], size: [6, 1.5, 1], color: 0xe5e7eb, solid: true },
-    { at: [0, 1.0, -1], size: [5.8, 0.06, 1.02], color: 0xef4444 },
-    { at: [0, 1.1, -5.4], size: [8, 2.2, 1], color: 0xdbeafe, solid: true },
     { at: [6, 0.55, 1.5], size: [1.2, 1.1, 5], color: 0x9a7b55, solid: true },
     { at: [6.2, 1.15, 0.2], size: [0.4, 0.3, 0.4], color: 0x111827 },
     // Entrance mat
@@ -175,6 +170,12 @@ export const KONBINI: LocationDef = {
     { id: 'shelf-snacks', kind: 'shelf', shop: 'snacks', at: [0, 0], label: 'Browse snacks', radius: 1.6 },
     { id: 'counter', kind: 'counter', script: 'register', requires: 'bag', blockedSay: 'Pick something from the shelves first.', at: [5, 1.5], label: 'Go to the register', radius: 1.8 },
     { id: 'out', kind: 'door', at: [0, 5.4], label: 'Leave the store', to: { location: 'street', spawn: 'store' }, radius: 1.4 },
+  ],
+  props: [
+    { kind: 'goods', text: 'onigiri', at: [-6.75, -4.3], rotY: Math.PI / 2, width: 2.4 },
+    { kind: 'goods', text: 'bento', at: [-6.75, -1.7], rotY: Math.PI / 2, width: 2.4, accent: 0xef4444 },
+    { kind: 'goods', text: 'snacks', at: [0, -1], width: 5, count: 2 },
+    { kind: 'goods', text: 'drinks', at: [0, -5.3], width: 7, accent: 0x2563eb },
   ],
   standing: [{ at: [6.9, 1.5], heading: -Math.PI / 2, shirt: 0x1aa260 }],
 };

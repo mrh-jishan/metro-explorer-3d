@@ -55,14 +55,15 @@ function Mission({ mission: M }: { mission: GameMission }) {
     });
     eng.current = e;
     fx.emote = (x) => e.emote(x);
+    fx.opengate = () => { if (e.openNearestEgate()) fx.sfx('door'); };
     fx.sfx = (x) => a.sfx(x);
     fx.speak = (t, l) => a.speak(t, l || M.lang);
     fx.goto = (l, sp) => { panel.value = null; handlers.current.enter(l, sp); };
     // ?debug in the URL exposes the engine for automated tests.
-    if (new URLSearchParams(location.search).has('debug')) Object.assign(window, { __game: e, __mission: M, __save: () => save.value });
+    if (new URLSearchParams(location.search).has('debug')) Object.assign(window, { __game: e, __mission: M, __save: () => save.value, __check: check });
     return () => {
       e.dispose(); a.dispose(); eng.current = null; audio.current = null;
-      fx.emote = () => {}; fx.sfx = () => {}; fx.speak = () => {}; fx.goto = () => {};
+      fx.emote = () => {}; fx.opengate = () => {}; fx.sfx = () => {}; fx.speak = () => {}; fx.goto = () => {};
       panel.value = null; quiz.value = null; prompt.value = null; phoneOpen.value = false;
     };
   }, []);

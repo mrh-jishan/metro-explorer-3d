@@ -101,7 +101,7 @@ export function japanEntryScripts(o: { flight: string; carousel: string; otherFl
           { t: 'I have something to declare', effects: [{ say: 'Use the staffed counter (red) to declare goods.', tone: 'info' }] },
         ], action: { kind: 'drag', prompt: 'Place your phone (customs QR) and passport photo page on the scanner', item: '📱🛂', itemLabel: 'QR + passport', target: '▭', targetLabel: 'Scanner', next: 'b' } },
         { id: 'b', title: 'Face recognition', text: 'Baggage may still be inspected by an officer.', options: [],
-          action: { kind: 'hold', prompt: 'Look at the camera and hold still', target: '📷', targetLabel: 'Camera', seconds: 1.2, effects: [{ flag: 'customs', say: 'The gate opens. Welcome to Japan!', tone: 'good' }], next: null } },
+          action: { kind: 'hold', prompt: 'Look at the camera and hold still', target: '📷', targetLabel: 'Camera', seconds: 1.2, effects: [{ flag: 'customs', opengate: true, say: 'The gate opens. Welcome to Japan!', tone: 'good' }], next: null } },
       ],
     },
     customsdesk: {
@@ -112,7 +112,7 @@ export function japanEntryScripts(o: { flight: string; carousel: string; otherFl
         { id: 'b', staff: { text: 'Is this your bag? Anything to declare: alcohol, tobacco, food?' }, options: [
           { t: 'No, nothing to declare', effects: [{ log: { who: 'note', text: 'Officers may ask to look inside; open your bag calmly if asked.' } }], next: 'c' },
         ] },
-        { id: 'c', staff: { text: 'Thank you. Welcome to Japan.', local: 'ありがとうございました。' }, options: [{ t: 'Arigatō gozaimasu', effects: [{ phrase: 'arigato', emote: 'bow', flag: 'customs', say: 'Through customs. Welcome to Japan!', tone: 'good' }], next: null }] },
+        { id: 'c', staff: { text: 'Thank you. Welcome to Japan.', local: 'ありがとうございました。' }, options: [{ t: 'Arigatō gozaimasu', effects: [{ phrase: 'arigato', emote: 'bow', flag: 'customs', opengate: true, say: 'The officer opens the gate. Walk through: welcome to Japan!', tone: 'good' }], next: null }] },
       ],
     },
   };

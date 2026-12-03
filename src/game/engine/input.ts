@@ -38,7 +38,9 @@ export class Input {
 
   constructor(el: HTMLElement) {
     const kd = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement)?.closest?.('input, textarea')) return;
+      // Panels, buttons and text fields own their keys (Enter, Space, arrows).
+      if ((e.target as HTMLElement)?.closest?.('input, textarea, button, [role="button"], .g-modal')) return;
+      if (!this.enabled) return;
       this.keys.add(e.code);
       if (e.code === 'KeyE' || e.code === 'Enter') this.wantUse = true;
       if (e.code === 'KeyR' && !e.repeat) this.runToggle = !this.runToggle;
@@ -106,8 +108,8 @@ export class Input {
   poll(dt = 1 / 60) {
     const k = (...c: string[]) => c.some((x) => this.keys.has(x));
     // Arrow keys turn and tilt the camera.
-    this.yaw += ((k('ArrowLeft') ? 1 : 0) - (k('ArrowRight') ? 1 : 0)) * 2.2 * dt;
-    this.pitch = clampPitch(this.pitch + ((k('ArrowUp') ? 1 : 0) - (k('ArrowDown') ? 1 : 0)) * 1.2 * dt);
+    if (this.enabled) this.yaw += ((k('ArrowLeft') ? 1 : 0) - (k('ArrowRight') ? 1 : 0)) * 2.2 * dt;
+    if (this.enabled) this.pitch = clampPitch(this.pitch + ((k('ArrowUp') ? 1 : 0) - (k('ArrowDown') ? 1 : 0)) * 1.2 * dt);
     if (k('Equal', 'NumpadAdd')) this.zoom(1 - dt);
     if (k('Minus', 'NumpadSubtract')) this.zoom(1 + dt);
     let x = (k('KeyD') ? 1 : 0) - (k('KeyA') ? 1 : 0);

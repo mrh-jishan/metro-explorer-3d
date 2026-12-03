@@ -25,6 +25,7 @@ const atm = labelAmounts(atmScript({
 const IMM = immigrationHall({
   id: 'icn-imm', name: 'Incheon T1 · Immigration', local: '입국심사', t: ICN,
   visitors: { text: 'Foreigners', sub: '외국인 · Foreign passports' }, residents: { text: 'Korean nationals', sub: '내국인 · Smart Entry' },
+  formDesk: { text: 'e-Arrival help desk', sub: '전자입국신고 · Free Wi-Fi', script: 'kdocs' },
   script: 'kimm', next: { location: 'icn-bag', spawn: 'imm' }, nextLabel: 'Go to baggage claim', nextSign: { text: 'Baggage claim', sub: '수하물 찾는 곳' },
   announce: [{ text: '입국심사를 받으실 승객께서는 여권을 준비해 주시기 바랍니다.', lang: 'ko-KR', every: 50 }, { text: 'Please have your passport ready for immigration.', lang: 'en-US', every: 50 }],
 });
@@ -113,7 +114,8 @@ export const SEOUL_INCHEON: GameMission = {
   start: { location: 'icn-imm', spawn: 'gate' },
   locations: { 'icn-imm': IMM, 'icn-bag': BAG, 'icn-arr': ARR, 'icn-arex': AREX_STN, 'arex-seoul': SEOUL_ARRIVE },
   objectives: [
-    { id: 'imm', location: 'icn-imm', target: 'officer', flag: 'immigration', text: 'Clear immigration in the Foreigners lane', hint: 'Passport and arrival card (or e-Arrival) ready; fingerprints and a photo are taken.' },
+    { id: 'docs', location: 'icn-imm', target: 'forms', flag: 'docs', text: 'Check your e-Arrival card at the help desk', hint: 'Since 2026 most visitors submit the e-Arrival card online before flying (K-ETA holders are exempt).' },
+    { id: 'imm', location: 'icn-imm', target: 'officer', flag: 'immigration', text: 'Clear immigration in the Foreigners lane', hint: 'Passport ready; fingerprints and a photo are taken.' },
     { id: 'bag', location: 'icn-bag', target: 'carousel-12', flag: 'bag', text: 'Collect your bag (flight OZ 201)', hint: 'OZ 201 is on carousel 12.' },
     { id: 'customs', location: 'icn-bag', target: 'customs', flag: 'customs', text: 'Exit through the green channel', hint: '신고 물품 없음 = nothing to declare.' },
     { id: 'cash', location: 'icn-arr', target: 'atm', flag: 'cash', text: 'Withdraw won at the Global ATM', hint: 'T-money top-ups are cash only.' },
@@ -145,14 +147,38 @@ export const SEOUL_INCHEON: GameMission = {
     chungjeon: { local: '충전해 주세요', ro: 'Chungjeon hae juseyo', en: 'Please top up (my card)' },
     hwanyeong: { local: '환영합니다', ro: 'Hwanyeonghamnida', en: 'Welcome' },
   },
+  traveller: { name: 'MORGAN ALEX', nationality: 'Australia', passport: 'PA4827316', born: '14 MAR 1994', sex: 'M', flight: 'OZ 201', from: 'Los Angeles', stay: '7 days', hotel: 'Hotel Namsan Myeongdong', address: '12 Myeongdong-gil, Jung-gu, Seoul', phone: '02-123-4567', purpose: 'Tourism' },
+  forms: {
+    earrival: {
+      id: 'earrival', title: 'e-Arrival card', local: '전자입국신고서',
+      intro: 'Most visitors must submit this online within three days before arrival (K-ETA holders are exempt). Forgot? Fill it in on your phone now, using the airport Wi-Fi.',
+      fields: [
+        { id: 'name', label: 'Name (as in passport)', options: ['MORGAN ALEX', 'ALEX', 'Hotel Namsan Myeongdong'], answer: 'MORGAN ALEX', why: 'Your full name exactly as in your passport.' },
+        { id: 'pass', label: 'Passport number', options: ['PA4827316', 'OZ 201', '02-123-4567'], answer: 'PA4827316', why: 'The number on your passport photo page.' },
+        { id: 'flight', label: 'Arrival flight', options: ['OZ 201', 'PA4827316', 'Incheon'], answer: 'OZ 201', why: 'The flight you arrived on.' },
+        { id: 'purpose', label: 'Purpose of visit', options: ['Tourism', 'Business', 'Employment', 'Study'], answer: 'Tourism', why: 'You\'re here as a tourist.' },
+        { id: 'addr', label: 'Address in Korea', options: ['Hotel Namsan Myeongdong, 12 Myeongdong-gil, Jung-gu, Seoul', 'Seoul', 'Incheon Airport'], answer: 'Hotel Namsan Myeongdong, 12 Myeongdong-gil, Jung-gu, Seoul', why: 'Give the full address where you\'re staying.' },
+        { id: 'stay', label: 'Length of stay', options: ['7 days', 'Not sure'], answer: '7 days', why: 'Give a specific length.' },
+      ],
+      done: [{ flag: 'docs', sfx: 'ok', say: 'e-Arrival submitted. Now join the Foreigners lane.', tone: 'good' }],
+    },
+  },
   scripts: {
+    kdocs: {
+      id: 'kdocs', title: 'e-Arrival help desk', sub: '전자입국신고', tone: 'light', start: 'a',
+      screens: [{ id: 'a', staff: { text: 'Annyeonghaseyo! Did you submit your e-Arrival card online?', local: '안녕하세요!' }, options: [
+        { t: 'Yes, I submitted it before flying (or I have a K-ETA)', show: '!docs', effects: [{ flag: 'docs', manners: 1, say: 'All set. Foreigners lane, please.', tone: 'good' }], next: null },
+        { t: 'No: fill it in on my phone now', show: '!docs', form: 'earrival' },
+        { t: 'Done, thanks!', show: 'docs', next: null },
+      ] }],
+    },
     atm,
     kimm: {
       id: 'kimm', title: 'Immigration officer', sub: '입국심사', tone: 'light', start: 'a',
       screens: [
-        { id: 'a', staff: { text: 'Passport, please. Arrival card?', local: '여권 주세요.' }, options: [{ t: '(Hand over passport; arrival card done online as e-Arrival)', next: 'b' }, { t: '(Hand over passport and the paper arrival card)', next: 'b' }] },
-        { id: 'b', staff: { text: 'Both index fingers on the scanner, please.', local: '양손 검지를 올려 주세요.' }, options: [{ t: '(Place both index fingers)', effects: [{ sfx: 'beep' }], next: 'c' }] },
-        { id: 'c', staff: { text: 'Look at the camera, please.', local: '카메라를 봐 주세요.' }, options: [{ t: '(Look at the camera)', effects: [{ sfx: 'beep' }], next: 'd' }] },
+        { id: 'a', staff: { text: 'Passport, please.', local: '여권 주세요.' }, options: [], action: { kind: 'drag', prompt: 'Hand your passport to the officer', item: '🛂', itemLabel: 'Passport', target: '👮', targetLabel: 'Officer', done: '(You hand over your passport.)', next: 'b' } },
+        { id: 'b', staff: { text: 'Both index fingers on the scanner, please.', local: '양손 검지를 올려 주세요.' }, options: [], action: { kind: 'hold', prompt: 'Place both index fingers on the scanner and hold', target: '☝️☝️', targetLabel: 'Fingerprint scanner', seconds: 1.6, done: '(Fingerprints scanned.)', next: 'c' } },
+        { id: 'c', staff: { text: 'Look at the camera, please.', local: '카메라를 봐 주세요.' }, options: [], action: { kind: 'hold', prompt: 'Look at the camera and hold still', target: '📷', targetLabel: 'Camera', seconds: 1.2, done: '(Photo taken.)', next: 'd' } },
         { id: 'd', staff: { text: 'Purpose of your visit?' }, options: [{ t: 'Sightseeing, for a week', next: 'e' }] },
         { id: 'e', staff: { text: 'Welcome to Korea.', local: '환영합니다.' }, options: [{ t: 'Gamsahamnida!', sub: 'Thank you', effects: [{ phrase: 'gamsa' }, { phrase: 'hwanyeong', emote: 'bow', flag: 'immigration', say: 'Entry approved. Baggage claim next.', tone: 'good' }], next: null }] },
       ],

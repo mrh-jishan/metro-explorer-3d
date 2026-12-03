@@ -932,7 +932,7 @@ html, body { touch-action: pan-x pan-y; }
 .g-joy i { width: 52px; height: 52px; border-radius: 50%; background: rgba(255,255,255,.95); box-shadow: 0 4px 14px rgba(0,0,0,.25); }
 .g-use { position: absolute; left: 50%; bottom: calc(150px + env(safe-area-inset-bottom)); transform: translateX(-50%); border: 0; border-radius: 16px; padding: 14px 20px; background: #1d2a2f; color: #fff; font: 800 15px/1 inherit; font-family: inherit; box-shadow: 0 10px 30px rgba(0,0,0,.3); display: flex; gap: 10px; align-items: center; cursor: pointer; animation: rise .2s; }
 .g-use kbd, .g-controls kbd { background: #f5a524; color: #1d2a2f; border-radius: 6px; padding: 3px 7px; font: 800 12px/1 ui-monospace, monospace; }
-.g-toast { position: absolute; left: 50%; top: calc(66px + env(safe-area-inset-top)); transform: translateX(-50%); max-width: min(520px, calc(100% - 32px)); background: #1d2a2f; color: #fff; padding: 11px 16px; border-radius: 14px; font-weight: 600; font-size: 14px; line-height: 1.4; box-shadow: var(--shadow); animation: rise .25s; z-index: 5; }
+.g-toast { position: absolute; left: 50%; top: calc(66px + env(safe-area-inset-top)); transform: translateX(-50%); max-width: min(520px, calc(100% - 32px)); background: #1d2a2f; color: #fff; padding: 11px 16px; border-radius: 14px; font-weight: 600; font-size: 14px; line-height: 1.4; box-shadow: 0 12px 34px rgba(0,0,0,.4); animation: rise .25s; z-index: 40; pointer-events: none; }
 .g-toast.good { background: #14532d; }
 .g-toast.bad { background: #7f1d1d; }
 .g-ride-note { position: absolute; left: 50%; top: calc(80px + env(safe-area-inset-top)); transform: translateX(-50%); background: rgba(29,42,47,.92); color: #fff; border-radius: 16px; padding: 10px 12px 10px 16px; display: flex; gap: 12px; align-items: center; box-shadow: var(--shadow); }
@@ -1098,3 +1098,7 @@ button.g-phrase { border: 0; text-align: left; font-family: inherit; cursor: poi
 .g-ring circle { fill: none; stroke: rgba(255,255,255,.15); stroke-width: 6; }
 .g-ring circle.fill { stroke: #22c55e; stroke-dasharray: 276; }
 .g-action.done .g-act-target { background: #14532d; }
+
+/* Keyboard focus inside panels */
+.g-card .g-choice:focus-visible, .g-card .g-opts button:focus-visible, .g-card .g-keypad button:focus-visible { outline: 3px solid #f5a524; outline-offset: 2px; }
+.g-act-item:focus-visible, .g-act-target:focus-visible { outline: 3px solid #f5a524; outline-offset: 3px; }

@@ -80,10 +80,12 @@ const SHOP: LocationDef = {
   id: 'supermarket', name: 'Express supermarket', nameLocal: 'meal deal', size: [14, 12], floor: 0xe5e7eb, wall: 0xf8fafc, ceiling: 3, ambient: 'shop',
   spawns: { door: { at: [0, 4.8], heading: 0 } },
   boxes: [
-    { at: [-5.5, 1, -2], size: [1, 2, 6], color: 0xdbeafe, solid: true },
-    { at: [-1, 0.75, -1.5], size: [4, 1.5, 1], color: 0xe5e7eb, solid: true },
-    { at: [3, 1.1, -5.4], size: [6, 2.2, 1], color: 0xdbeafe, solid: true },
     { at: [5.6, 0.55, 2], size: [1.2, 1.1, 3], color: 0x334155, solid: true },
+  ],
+  props: [
+    { kind: 'goods', text: 'sandwich', at: [-5.6, -2], rotY: Math.PI / 2, width: 6, accent: 0x1e40af },
+    { kind: 'goods', text: 'snacks', at: [-1, -1.5], width: 4, count: 2 },
+    { kind: 'goods', text: 'drinks', at: [3, -5.3], width: 6, accent: 0x1e40af },
   ],
   signs: [darkSign([-5.5, 2.4, -2], 'Sandwiches', 'meal deal: main', { rotY: Math.PI / 2, bg: '#1e40af', size: [2.6, 0.6] }), darkSign([-1, 2.2, -1.5], 'Crisps & snacks', 'meal deal: snack', { bg: '#1e40af', size: [2.8, 0.6] }), darkSign([3, 2.6, -5.85], 'Drinks', 'meal deal: drink', { bg: '#1e40af', size: [2.4, 0.6] })],
   interactables: [

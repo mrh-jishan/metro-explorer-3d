@@ -1,4 +1,4 @@
-import type { GameMission, LocationDef } from '../types';
+import type { BoxDef, GameMission, LocationDef } from '../types';
 import { darkSign, gateLine } from './common';
 import { JA_PHRASES, JPY } from './tokyoArrival';
 
@@ -16,6 +16,7 @@ const CONCOURSE: LocationDef = {
     { text: 'Thank you for using the Tokaido Shinkansen. Please have your tickets ready.', lang: 'en-US', every: 50 },
   ],
   spawns: { entrance: { at: [-24, 8], heading: -Math.PI / 2 } },
+  props: [{ kind: 'goods', text: 'bento', at: [-2, 13.7], rotY: Math.PI, width: 7.4, accent: 0xb45309 }],
   boxes: [
     // Shinkansen ticket gates at x = 14 (flaps 0..2)
     ...gateLine(14, [-3, 0, 3], 17, 0x1f4fa8),
@@ -26,6 +27,8 @@ const CONCOURSE: LocationDef = {
     { at: [-2, 0.55, 12.5], size: [8, 1.1, 1.6], color: 0xf5e6c8, solid: true },
     { at: [-2, 1.15, 12.5], size: [7.6, 0.1, 1.4], color: 0xb45309 },
     { at: [-2, 1.6, 14.6], size: [8, 3.2, 1], color: 0xe9d5b4, solid: true },
+    // Bento laid out on the counter
+    ...[-5, -4, -3, -2, -1, 0, 1].map((x, i): BoxDef => ({ at: [x + 0.5, 1.23, 12.2], size: [0.5, 0.06, 0.34], color: [0x7f1d1d, 0x1f2937, 0x14532d, 0xb45309][i % 4] })),
     // Pillars
     ...[-18, -6, 6].flatMap((x) => [-6, 6].map((z) => ({ at: [x, 3.5, z] as [number, number, number], size: [0.9, 7, 0.9] as [number, number, number], color: 0xe2e5e4, solid: true }))),
     // Beyond the gates: stairs up to the platform (doorway)

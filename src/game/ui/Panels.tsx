@@ -2,10 +2,47 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { EtiquetteCheck, FormDef, Item, ScreenAction, Script, Traveller } from '../types';
 import { check, fill, fx, money, run, save, update, type LogLine } from '../state';
 
+const FOCUSABLE = '.g-choice:not([disabled]), .g-opts button:not([disabled]), .g-act-item, .g-act-target, .g-keypad button';
+
+/**
+ * Keyboard for panels: ↑ ↓ (and ← → in rows) move between choices, Enter or
+ * Space picks, Esc closes. The first choice is focused whenever a new screen
+ * appears, so a panel can be played without the mouse.
+ */
+function useKeyNav(card: { current: HTMLElement | null }, onClose?: () => void) {
+  useEffect(() => {
+    const el = card.current;
+    if (!el) return;
+    const items = () => [...el.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((b) => b.offsetParent !== null);
+    const focusFirst = () => { if (!el.contains(document.activeElement) || !(document.activeElement as HTMLElement).offsetParent) items()[0]?.focus({ preventScroll: false }); };
+    focusFirst();
+    const mo = new MutationObserver(() => requestAnimationFrame(focusFirst));
+    mo.observe(el, { childList: true, subtree: true });
+    const kd = (e: KeyboardEvent) => {
+      // Only the top-most panel listens.
+      const modals = document.querySelectorAll('.g-modal');
+      if (modals[modals.length - 1] !== el.parentElement) return;
+      if (e.key === 'Escape' && onClose) { e.preventDefault(); onClose(); return; }
+      const dir = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? -1 : 0;
+      if (!dir) return;
+      const list = items();
+      if (!list.length) return;
+      e.preventDefault();
+      const i = list.indexOf(document.activeElement as HTMLElement);
+      const next = list[i < 0 ? (dir > 0 ? 0 : list.length - 1) : (i + dir + list.length) % list.length];
+      next.focus(); next.scrollIntoView({ block: 'nearest' });
+    };
+    window.addEventListener('keydown', kd, true);
+    return () => { mo.disconnect(); window.removeEventListener('keydown', kd, true); };
+  }, []);
+}
+
 function Shell({ title, sub, tone, onClose, children }: { title: string; sub?: string; tone: 'kiosk' | 'light'; onClose?: () => void; children: preact.ComponentChildren }) {
+  const card = useRef<HTMLDivElement>(null);
+  useKeyNav(card, onClose);
   return (
     <div class="g-modal" role="dialog" aria-label={title}>
-      <div class={`g-card g-${tone}`}>
+      <div ref={card} class={`g-card g-${tone}`}>
         <header class="g-head">
           <div><b>{title}</b>{sub && <small>{sub}</small>}</div>
           {onClose && <button class="g-x" aria-label="Close" onClick={onClose}>✕</button>}
@@ -43,6 +80,7 @@ function ActionWidget({ a, onDone }: { a: ScreenAction; onDone: () => void }) {
           <button class={`g-act-item${picked ? ' picked' : ''}`} aria-label={`${a.itemLabel ?? a.item}: drag to ${a.targetLabel ?? a.target}`}
             style={drag ? { transform: `translate(${drag.x}px, ${drag.y}px)`, transition: 'none', zIndex: 3 } : undefined}
             onClick={() => setPicked(!picked)}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setPicked(true); target.current?.focus(); } }}
             onPointerDown={(e) => { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); (e.currentTarget as HTMLElement).dataset.sx = String(e.clientX); (e.currentTarget as HTMLElement).dataset.sy = String(e.clientY); }}
             onPointerMove={(e) => { const el = e.currentTarget as HTMLElement; if (!el.hasPointerCapture(e.pointerId)) return; setDrag({ x: e.clientX - Number(el.dataset.sx), y: e.clientY - Number(el.dataset.sy) }); }}
             onPointerUp={(e) => { if (drag && overTarget(e.clientX, e.clientY)) finish(); setDrag(null); }}>
@@ -54,6 +92,12 @@ function ActionWidget({ a, onDone }: { a: ScreenAction; onDone: () => void }) {
             if (a.kind === 'drag' && picked) finish();
             if (a.kind === 'tap' && !done) { const n = taps + 1; setTaps(n); fx.sfx('clap'); if (n >= (a.count ?? 1)) finish(); }
           }}
+          onKeyDown={(e) => {
+            if (e.key !== 'Enter' && e.key !== ' ') return;
+            e.preventDefault();
+            if (a.kind === 'hold') { if (!e.repeat) startHold(); } else (e.currentTarget as HTMLElement).click();
+          }}
+          onKeyUp={a.kind === 'hold' ? (e) => { if (e.key === 'Enter' || e.key === ' ') stopHold(); } : undefined}
           onPointerDown={a.kind === 'hold' ? startHold : undefined} onPointerUp={a.kind === 'hold' ? stopHold : undefined} onPointerLeave={a.kind === 'hold' ? stopHold : undefined}>
           {a.kind === 'hold' && <svg class="g-ring" viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" /><circle class="fill" cx="50" cy="50" r="44" style={{ strokeDashoffset: `${276 * (1 - progress)}` }} /></svg>}
           <span class="g-act-emoji">{done && a.kind === 'drag' ? `${a.target}${a.item ?? ''}` : a.target}</span>
@@ -61,7 +105,7 @@ function ActionWidget({ a, onDone }: { a: ScreenAction; onDone: () => void }) {
           {a.kind === 'tap' && (a.count ?? 1) > 1 && <em>{taps}/{a.count}</em>}
         </div>
       </div>
-      <small class="muted">{a.kind === 'drag' ? 'Drag it over (or tap it, then the target)' : a.kind === 'hold' ? 'Press and hold' : 'Tap'}</small>
+      <small class="muted">{a.kind === 'drag' ? 'Drag it over (or tap it, then the target; keyboard: Enter twice)' : a.kind === 'hold' ? 'Press and hold (mouse, finger, or hold Enter)' : 'Tap (or press Enter)'}</small>
     </div>
   );
 }

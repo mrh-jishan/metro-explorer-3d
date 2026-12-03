@@ -187,8 +187,10 @@ export const LONDON_HEATHROW: GameMission = {
     'border-egate': {
       id: 'border-egate', title: 'ePassport gate', sub: 'UK Border', tone: 'kiosk', start: 'a',
       screens: [
-        { id: 'a', title: 'Place your passport', text: 'Remove hats and glasses. Place your passport photo page **face down** on the reader.', options: [{ t: '(Place passport photo page down)', effects: [{ sfx: 'beep' }], next: 'b' }] },
-        { id: 'b', title: 'Look at the camera', text: 'Stand on the footprints and look at the camera until the gate opens.', options: [{ t: '(Look at the camera)', effects: [{ sfx: 'ok', flag: 'immigration', manners: 1, say: 'The gate opens. Welcome to the UK!', tone: 'good' }], next: null }] },
+        { id: 'a', title: 'Place your passport', text: 'Remove hats and glasses.', options: [],
+          action: { kind: 'drag', prompt: 'Place your passport photo page face down on the reader', item: '🛂', itemLabel: 'Passport', target: '▭', targetLabel: 'Reader', effects: [{ sfx: 'beep' }], next: 'b' } },
+        { id: 'b', title: 'Look at the camera', text: 'Stand on the footprints.', options: [],
+          action: { kind: 'hold', prompt: 'Look at the camera until the gate opens', target: '📷', targetLabel: 'Camera', seconds: 1.4, effects: [{ flag: 'immigration', manners: 1, opengate: true, say: 'The glass opens. Walk through: welcome to the UK!', tone: 'good' }], next: null } },
       ],
     },
     bag: { id: 'bag', title: 'Belt 7', sub: 'NH 211 · Tokyo Haneda', tone: 'light', start: 'a', screens: [{ id: 'a', text: 'Bags arrive on belt 7.', options: [{ t: 'Check the tag, take my bag', effects: [{ flag: 'bag', say: 'Bag in hand. Customs channels ahead.', tone: 'good' }], next: null }, { t: 'Grab the first one that looks similar', effects: [{ say: 'Check the tag first!', tone: 'bad', sfx: 'fail' }] }] }] },

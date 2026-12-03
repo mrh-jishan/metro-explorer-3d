@@ -21,6 +21,8 @@ export interface Built {
   /** Zones created by the prop (e.g. the bottom of an escalator). */
   zones: { id: string; at: [number, number]; size: [number, number]; to?: { location: string; spawn: string } }[];
   update?(dt: number): void;
+  /** A lane barrier that opens (e-gates): its collider is toggled by the engine. */
+  barrier?: { solid: Solid; at: { x: number; z: number }; set(open: boolean): void };
   /** Live controls for trains: window scenery speed, door displays. */
   handle?: { kind: string; set(v: { speed?: number; tunnel?: boolean; lines?: string[] }): void };
 }
@@ -253,12 +255,33 @@ function egate(p: PropDef): Built {
   const c = p.color ?? 0xe5e7eb;
   k.box(0.35, 1.1, 2.2, -0.55, 0.55, 0, lam(c), true);
   k.box(0.35, 1.1, 2.2, 0.55, 0.55, 0, lam(c), true);
-  const d1 = new THREE.Mesh(new THREE.BoxGeometry(0.75, 1.5, 0.04), glass()); d1.position.set(0, 0.75, -0.6); k.add(d1);
-  const d2 = new THREE.Mesh(new THREE.BoxGeometry(0.75, 1.5, 0.04), glass()); d2.position.set(0, 0.75, 0.6); k.add(d2);
+  // Two pairs of glass leaves (entry and exit) that slide back into the cabinets.
+  const leaf = new THREE.BoxGeometry(0.37, 1.5, 0.04);
+  const leaves: { m: THREE.Mesh; side: number }[] = [];
+  for (const z of [-0.6, 0.6]) for (const side of [-1, 1]) {
+    const m = new THREE.Mesh(leaf, glass()); m.position.set(side * 0.19, 0.75, z); k.add(m); leaves.push({ m, side });
+  }
   k.box(0.3, 0.4, 0.06, -0.55, 1.5, -0.95, lam(0x1f2937));                 // face camera + screen
-  k.box(0.22, 0.28, 0.02, -0.55, 1.5, -0.92, basic(0x38bdf8));
+  const screen = k.box(0.22, 0.28, 0.02, -0.55, 1.5, -0.92, basic(0x38bdf8));
   k.box(0.3, 0.05, 0.3, -0.55, 1.13, -0.85, basic(0x111827));               // passport scanner glass
-  return k.done(p);
+  // Status lamps on top of the cabinets: red closed, green open.
+  const red = basic(0xef4444), green = basic(0x22c55e);
+  const lamps = [-0.55, 0.55].map((x) => k.box(0.2, 0.04, 0.2, x, 1.12, 0.9, red, false, false));
+  let open = false, t = 0;
+  const r = p.rotY ?? 0;
+  const solid: Solid = { center: new THREE.Vector3(0, 0.75, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), r).add(new THREE.Vector3(p.at[0], 0, p.at[1])), size: new THREE.Vector3(0.78, 1.5, 1.3), rotY: r };
+  return k.done(p, {
+    barrier: {
+      solid, at: { x: p.at[0], z: p.at[1] },
+      set(o) { open = o; for (const l of lamps) l.material = o ? green : red; screen.material = o ? green : basic(0x38bdf8); },
+    },
+    update(dt) {
+      const goal = open ? 1 : 0;
+      if (t === goal) return;
+      t = goal > t ? Math.min(1, t + dt * 2.5) : Math.max(0, t - dt * 2.5);
+      for (const l of leaves) l.m.position.x = l.side * (0.19 + 0.34 * t);
+    },
+  });
 }
 
 function stanchions(p: PropDef): Built {
@@ -473,6 +496,104 @@ function seats(p: PropDef): Built {
   return k.done(p);
 }
 
+// ---------------------------------------------------------------- Shop shelves
+
+type Goods = 'drinks' | 'onigiri' | 'snacks' | 'sandwich' | 'bento';
+const GOODS_COLORS: Record<Goods, number[]> = {
+  drinks: [0x16a34a, 0x0ea5e9, 0xf97316, 0xfacc15, 0xdc2626, 0x7c3aed, 0x854d0e, 0xe5e7eb, 0x15803d],
+  onigiri: [0xf8fafc],
+  snacks: [0xef4444, 0xf59e0b, 0x2563eb, 0x16a34a, 0xa855f7, 0xfde047, 0xf97316, 0x0891b2],
+  sandwich: [0xfef3c7, 0xfde68a, 0xfecaca, 0xd9f99d],
+  bento: [0x7f1d1d, 0x1f2937, 0x14532d],
+};
+
+/**
+ * A stocked shop unit: a lit drinks fridge with glass doors, an open chiller
+ * of onigiri / sandwiches / bento, or a snack gondola (double-sided with
+ * count 2). Products are instanced, so a full store costs a few draw calls.
+ * width: unit length (m); length: height (m). Front faces +z.
+ */
+function goods(p: PropDef): Built {
+  const k = new Kit();
+  const kind = (p.text ?? 'snacks') as Goods;
+  const W = p.width ?? 3, H = p.length ?? (kind === 'drinks' ? 2.1 : kind === 'snacks' ? 1.5 : 1.8);
+  const D = kind === 'drinks' ? 0.9 : 0.7;
+  const sides = kind === 'snacks' && p.count === 2 ? [1, -1] : [1];
+  const body = lam(p.color ?? (kind === 'drinks' ? 0x334155 : 0xe5e7eb));
+  // Carcass: back, sides, top, kick plate. Solid as one block (you can't walk into shelves).
+  k.box(W, H, 0.06, 0, H / 2, sides.length > 1 ? 0 : -D / 2 + 0.03, body);
+  for (const sx of [-1, 1]) k.box(0.05, H, D, sx * (W / 2 - 0.025), H / 2, 0, body);
+  k.box(W, 0.06, D, 0, H - 0.03, 0, body);
+  k.box(W, 0.12, D, 0, 0.06, 0, lam(0x9ca3af));
+  k.solids.push({ c: new THREE.Vector3(0, H / 2, 0), s: new THREE.Vector3(W, H, sides.length > 1 ? D * 2 : D) });
+  if (kind === 'drinks') {
+    k.box(W - 0.1, 0.04, 0.04, 0, H - 0.12, D / 2 - 0.02, basic(0xffffff));          // light bar
+    k.box(W, 0.1, 0.02, 0, 0.17, D / 2, lam(p.accent ?? 0x2563eb));                    // brand strip
+  } else if (kind !== 'snacks') {
+    k.box(W, 0.12, 0.03, 0, H - 0.16, D / 2, lam(p.accent ?? 0xf59e0b));
+  }
+  // Shelves and products.
+  const rows = kind === 'drinks' ? 5 : kind === 'snacks' ? 4 : 4;
+  const geo: THREE.BufferGeometry =
+    kind === 'drinks' ? new THREE.CylinderGeometry(0.035, 0.038, 0.24, 8) :
+    kind === 'onigiri' ? new THREE.CylinderGeometry(0.07, 0.07, 0.04, 3) :
+    kind === 'sandwich' ? new THREE.CylinderGeometry(0.08, 0.08, 0.06, 3) :
+    kind === 'bento' ? new THREE.BoxGeometry(0.2, 0.05, 0.14) :
+    new THREE.BoxGeometry(0.16, 0.22, 0.05);
+  const pitch = kind === 'drinks' ? 0.085 : kind === 'snacks' ? 0.19 : kind === 'bento' ? 0.24 : 0.17;
+  const perRow = Math.max(1, Math.floor((W - 0.2) / pitch));
+  const depthRows = kind === 'drinks' ? 2 : kind === 'snacks' ? 1 : 2;
+  const n = perRow * rows * depthRows * sides.length;
+  const inst = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color: 0xffffff }), n);
+  const palette = GOODS_COLORS[kind] ?? GOODS_COLORS.snacks;
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), col = new THREE.Color();
+  let seed = Math.abs(Math.round(p.at[0] * 13 + p.at[1] * 7)) + 1;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  let i = 0;
+  for (const side of sides) for (let r = 0; r < rows; r++) {
+    const y = 0.3 + r * ((H - 0.55) / rows);
+    const shelfZ = side * (sides.length > 1 ? D / 2 : 0);
+    k.box(W - 0.1, 0.03, D - 0.08, 0, y - 0.015, shelfZ, lam(0xd1d5db));
+    k.box(W - 0.1, 0.05, 0.02, 0, y + 0.01, shelfZ + side * (D / 2 - 0.05), lam(0xfef08a));   // price rail
+    for (let c = 0; c < perRow; c++) for (let d = 0; d < depthRows; d++) {
+      // Leave a few gaps: real shelves are never perfectly full.
+      const empty = rnd() < 0.07;
+      const x = -W / 2 + 0.1 + pitch / 2 + c * pitch;
+      const z = shelfZ + side * (D / 2 - 0.14 - d * (kind === 'drinks' ? 0.12 : 0.18));
+      if (kind === 'onigiri' || kind === 'sandwich') q.setFromEuler(new THREE.Euler(Math.PI / 2 - 0.35 * side, 0, Math.PI / 2, 'YXZ'));
+      else q.identity();
+      const h = kind === 'drinks' ? 0.12 : kind === 'snacks' ? 0.11 : kind === 'bento' ? 0.03 : 0.08;
+      m4.compose(new THREE.Vector3(x, y + h, z), q, empty ? new THREE.Vector3(0, 0, 0) : new THREE.Vector3(1, kind === 'drinks' ? 0.8 + rnd() * 0.5 : 1, 1));
+      inst.setMatrixAt(i, m4);
+      // Same product in a column, like real facings.
+      col.setHex(palette[(c + r * 3 + (side < 0 ? 5 : 0)) % palette.length]);
+      inst.setColorAt(i, col);
+      i++;
+    }
+  }
+  inst.count = i;
+  inst.instanceMatrix.needsUpdate = true;
+  if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+  k.add(inst);
+  // Nori wrap on onigiri: a dark band on each (second instanced layer).
+  if (kind === 'onigiri') {
+    const nori = new THREE.InstancedMesh(new THREE.BoxGeometry(0.05, 0.045, 0.1), lam(0x14301f), i);
+    const tmp = new THREE.Matrix4(), pos = new THREE.Vector3(), quat = new THREE.Quaternion(), sc = new THREE.Vector3();
+    for (let j = 0; j < i; j++) { inst.getMatrixAt(j, tmp); tmp.decompose(pos, quat, sc); tmp.compose(pos.clone().add(new THREE.Vector3(0, -0.03, 0)), new THREE.Quaternion(), sc); nori.setMatrixAt(j, tmp); }
+    k.add(nori);
+  }
+  if (kind === 'drinks') {
+    // Glass doors with handles.
+    const doors = Math.max(1, Math.round(W / 0.7));
+    for (let dI = 0; dI < doors; dI++) {
+      const x = -W / 2 + (dI + 0.5) * (W / doors);
+      const g = new THREE.Mesh(new THREE.BoxGeometry(W / doors - 0.04, H - 0.3, 0.02), glass()); g.position.set(x, H / 2 + 0.05, D / 2 + 0.01); k.add(g);
+      k.box(0.03, 0.5, 0.03, x + (W / doors) / 2 - 0.08, H / 2, D / 2 + 0.04, lam(0x9ca3af));
+    }
+  }
+  return k.done(p);
+}
+
 function poles(p: PropDef): Built {
   // Grab poles and a hanging strap rail along local x.
   const k = new Kit();
@@ -490,6 +611,7 @@ export function buildProp(p: PropDef): Built {
     case 'escalator': return escalator(p);
     case 'booth': return booth(p);
     case 'egate': return egate(p);
+    case 'goods': return goods(p);
     case 'stanchions': return stanchions(p);
     case 'carousel': return carousel(p);
     case 'kiosk': return kiosk(p);

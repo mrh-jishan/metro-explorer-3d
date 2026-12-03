@@ -77,10 +77,11 @@ visitors, with real phrases, real etiquette and the real train ride in between:
 
 | Mission | City | What you practise |
 |---|---|---|
-| Arrival day | Tokyo | Haneda T3: immigration (Visit Japan Web QR, fingerprints, photo), carousel and tag check, customs e-gates, 7 Bank ATM, escalator down to Keikyu (stand left), PASMO, gates, Platform 1 and queueing, Keikyu + JR ride, fare adjustment machine, East Exit, konbini phrases |
+| Arrival day | Tokyo | Haneda T3: entry documents (Visit Japan Web QR, or the paper ED card and customs declaration you fill in), immigration (hand over passport, fingerprints, photo), carousel and tag check, customs e-gates (QR) or staffed counter (paper), 7 Bank ATM, then your choice into the city: Keikyu + JR (PASMO, gates, Platform 1, fare adjustment), Tokyo Monorail + JR Yamanote, Limousine Bus from stop 5 (≈ ¥1,400, bag tag) or a fixed-fare taxi (≈ ¥8,300, automatic doors); East Exit, konbini phrases, cash on the tray |
+| Landing at Narita | Tokyo | Narita T1: the same entry steps, then N'EX straight to Shinjuku (≈ ¥3,250 reserved), Keisei Skyliner (≈ ¥2,580) or Keisei Limited Express (≈ ¥1,050 by IC card) to Nippori and the JR Yamanote Line across the 3D map; reserved seats, luggage racks |
 | Landing at JFK | New York | CBP passport control, food declaration, bank ATM fee, AirTrain (free inside, ≈ $8.75 at Jamaica), OMNY, E train to Times Square |
 | Landing at Heathrow | London | ePassport gates and the ETA, green / red channels, declining "home currency" conversion at the cash machine, Elizabeth line (≈ £13.90) or Heathrow Express (≈ £26) to Paddington |
-| Landing at Incheon | Seoul | immigration (fingerprints, photo), customs, Global ATM, T-money at CU (cash only), AREX all-stop (≈ ₩4,750) or Express (₩13,000) to Seoul Station |
+| Landing at Incheon | Seoul | e-Arrival card (online before flying, or on your phone at the help desk; K-ETA holders exempt), immigration (fingerprints, photo), customs, Global ATM, T-money at CU (cash only), AREX all-stop (≈ ₩4,750) or Express (₩13,000) to Seoul Station |
 | A shrine and a bowl of ramen | Tokyo | torii bow, temizuya steps, offering and two bows / two claps / one bow, omikuji, meal-ticket machine, itadakimasu / gochisōsama, no tipping |
 | Your first Shinkansen | Tokyo | reserved seat (E side for Mt Fuji), oversized luggage rule, ekiben, two-ticket transfer gates, car numbers, cleaning crew, asking before reclining |
 | Your first subway ride | New York | Uptown vs Downtown entrances, OMNY ($2.90, weekly cap), local 1 vs express 2/3, deli ordering ("regular" coffee), tipping |
@@ -106,7 +107,8 @@ visitors, with real phrases, real etiquette and the real train ride in between:
   bags, queue lanes, kiosks, boards.
 - Trains (`src/game/locations/trains.ts`): every ride happens inside a walkable
   car styled after the real stock (Japanese commuter, Shinkansen, NYC subway,
-  Tube, Elizabeth line, Heathrow Express, AREX, Seoul metro, AirTrain): windows
+  Tube, Elizabeth line, Heathrow Express, N'EX, Skyliner, AREX, Seoul metro,
+  AirTrain, airport coach): windows
   show the scenery or tunnel passing at the train's speed, door displays show
   the next station, announcements are spoken. Lines on the map also run in the
   3D city meanwhile ("View outside").
@@ -115,6 +117,16 @@ visitors, with real phrases, real etiquette and the real train ride in between:
 - Sound: synthesised with Web Audio (ambience per place, footsteps, gate and
   machine sounds, an original door chime, shrine bell) plus spoken
   announcements and staff lines in the local language (speech synthesis).
+- Hands-on steps: physical moments are actions, not menu text: drag your
+  passport to the officer, your suitcase onto a trolley, your card into the
+  ATM and the cash into your wallet, your IC card to the reader or coins onto
+  the tray; press and hold on the fingerprint scanner and camera; tap to ring
+  the shrine bell and clap. Spoken answers stay as choices.
+- Forms (`FormDef`): arrival paperwork you fill in field by field against your
+  passport card (Japan ED card and customs declaration C5360, Korea e-Arrival);
+  wrong answers are explained before you can submit.
+- Transport choices: objectives can depend on what you chose (`when`), so one
+  mission covers several real ways into town (train, monorail, bus, taxi).
 - Data (`src/game/missions/`, `src/game/locations/`): a mission is data:
   locations (rooms, solid boxes, signs, floor markings, people, interactables,
   zones), scripts (machine screens and conversations with conditions and

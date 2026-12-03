@@ -20,6 +20,14 @@ const crowd = (n: number, a: [number, number], b: [number, number], speed = 1.2)
 
 // ---------------------------------------------------------------- immigration
 
+/** Glass partitions between e-gates at `xs` on the line z, from x `from` to `to`: the lanes are the only way through. */
+function glassWalls(xs: number[], z: number, from: number, to: number): BoxDef[] {
+  const edges = [from, ...xs.flatMap((x) => [x - 0.73, x + 0.73]), to];
+  const out: BoxDef[] = [];
+  for (let i = 0; i < edges.length; i += 2) if (edges[i + 1] - edges[i] > 0.02) out.push({ at: [(edges[i] + edges[i + 1]) / 2, 0.8, z], size: [edges[i + 1] - edges[i], 1.6, 0.12], color: 0xb8d4e3, solid: true });
+  return out;
+}
+
 export function immigrationHall(o: {
   id: string; name: string; local?: string; t: AirportTheme;
   visitors: { text: string; sub?: string }; residents: { text: string; sub?: string };
@@ -40,12 +48,14 @@ export function immigrationHall(o: {
     { kind: 'plant', at: [-18, 12] }, { kind: 'plant', at: [18, 12] },
   ];
   if (o.egates) props.push(...[-1.6, 0.4, 2.4].map((x): PropDef => ({ kind: 'egate', at: [x, -4] })));
+
   if (o.kiosks) props.push(...[-15, -12, -9].map((x): PropDef => ({ kind: 'ticketMachine', at: [x, 9], rotY: Math.PI, text: 'Kiosk', sub: 'Passport', accent: 0x1d4ed8, color: 0xe5e7eb })));
   const boxes: BoxDef[] = [
     // Wall separating the queue hall from the area beyond the booths (gaps at the booths).
     { at: [-17.8, 1.5, -4], size: [4.4, 3, 0.3], color: t.wall, solid: true },
     { at: [16.8, 1.5, -4], size: [6.4, 3, 0.3], color: t.wall, solid: true },
-    { at: [0.6, 1.5, -4], size: o.egates ? [0.4, 3, 0.3] : [8, 3, 0.3], color: t.wall, solid: true },
+    ...(o.egates ? glassWalls([-1.6, 0.4, 2.4], -4, -3.4, 4.6) : []),
+    ...(o.egates ? [] : [{ at: [0.6, 1.5, -4] as [number, number, number], size: [8, 3, 0.3] as [number, number, number], color: t.wall, solid: true }]),
   ];
   const signs: SignDef[] = [
     sign(t, [-8, 4.6, 7.6], o.visitors.text, o.visitors.sub, { rotY: Math.PI, size: [5.6, 0.9] }),
@@ -97,7 +107,9 @@ export function baggageHall(o: {
   const boxes: BoxDef[] = [];
   const zones: ZoneDef[] = [];
   if (o.customs.kind === 'egates') {
-    props.push(...[-4, -2, 0, 2, 4].map((x): PropDef => ({ kind: 'egate', at: [x, -11] })));
+    // Five e-gates, plus a staffed gate beside the inspection counter (opened by the officer).
+    props.push(...[-7, -4, -2, 0, 2, 4].map((x): PropDef => ({ kind: 'egate', at: [x, -11], color: x === -7 ? 0xfca5a5 : undefined })));
+    boxes.push(...glassWalls([-7, -4, -2, 0, 2, 4], -11, -8.5, 8));
     props.push({ kind: 'kiosk', at: [-10, -11], text: 'Declare', sub: 'Red counter · 課税', accent: 0xb91c1c, width: 3 });
     signs.push(sign(t, [0, 4.6, -10.6], o.customs.text, o.customs.sub, { rotY: Math.PI, size: [6.4, 0.9] }));
     boxes.push({ at: [-15.5, 1.5, -11], size: [9, 3, 0.3], color: t.wall, solid: true }, { at: [14, 1.5, -11], size: [12, 3, 0.3], color: t.wall, solid: true });

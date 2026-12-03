@@ -55,6 +55,7 @@ export class GameEngine {
   private propUpdates: ((dt: number) => void)[] = [];
   private extraZones: ZoneDef[] = [];
   private handles: NonNullable<Built['handle']>[] = [];
+  private barriers: (NonNullable<Built['barrier']> & { collider: RAPIER_NS.Collider })[] = [];
   /** Live train controls (window scenery, door displays) of the current location. */
   trainControls(v: { speed?: number; tunnel?: boolean; lines?: string[] }) {
     for (const h of this.handles) h.set(h.kind === 'display' ? { lines: v.lines } : { speed: v.speed, tunnel: v.tunnel });
@@ -168,6 +169,12 @@ export class GameEngine {
     this.propUpdates = props.filter((p) => p.update).map((p) => p.update!);
     this.extraZones = props.flatMap((p) => p.zones);
     this.handles = props.filter((p) => p.handle).map((p) => p.handle!);
+    this.barriers = props.filter((p) => p.barrier).map((p) => {
+      const b = p.barrier!, sd = b.solid;
+      const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), sd.rotY);
+      const collider = this.world.createCollider(R.ColliderDesc.cuboid(sd.size.x / 2, sd.size.y / 2, sd.size.z / 2).setTranslation(sd.center.x, sd.center.y, sd.center.z).setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }));
+      return { ...b, collider };
+    });
     for (const p of props) {
       this.level.add(p.group);
       for (const sd of p.solids) {
@@ -270,8 +277,12 @@ export class GameEngine {
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = 8;
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(...s.size), new THREE.MeshBasicMaterial({ map: tex }));
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(...s.size), new THREE.MeshBasicMaterial({ map: tex, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }));
     m.position.set(...s.at);
+    // Keep signs off the room's walls (inner faces at ±size/2 - 0.15), or they flicker against them.
+    const [W, D] = this.loc!.size, mx = W / 2 - 0.15 - 0.05, mz = D / 2 - 0.15 - 0.05;
+    m.position.x = Math.max(-mx, Math.min(mx, m.position.x));
+    m.position.z = Math.max(-mz, Math.min(mz, m.position.z));
     m.rotation.y = s.rotY ?? 0;
     // Back face so signs read from both sides when hanging.
     const back = m.clone(); back.rotation.y += Math.PI; back.position.add(new THREE.Vector3(0, 0, 0.01).applyAxisAngle(new THREE.Vector3(0, 1, 0), s.rotY ?? 0));
@@ -306,6 +317,30 @@ export class GameEngine {
     this.markerTarget = p ? new THREE.Vector3(p.x, 0, p.z) : null;
     this.marker.visible = !!p;
     if (p) this.marker.position.set(p.x, 0, p.z);
+  }
+
+  /**
+   * Open the e-gate nearest the player (within 4 m): the glass slides back and
+   * stays open until you have walked through (or 12 s), then closes behind you.
+   */
+  openNearestEgate(): boolean {
+    const p = this.player.root.position;
+    let best: (typeof this.barriers)[number] | null = null, bd = 4;
+    for (const b of this.barriers) { const d = Math.hypot(b.at.x - p.x, b.at.z - p.z); if (d < bd) { bd = d; best = b; } }
+    if (!best) return false;
+    const b = best, world = this.world;
+    b.collider.setEnabled(false); b.set(true);
+    const t0 = performance.now(), side0 = Math.sign(p.z - b.at.z) || 1;
+    const tick = window.setInterval(() => {
+      if (this.world !== world) { clearInterval(tick); return; }
+      const q = this.player.root.position;
+      const through = Math.sign(q.z - b.at.z) !== side0 && Math.abs(q.z - b.at.z) > 0.9 && Math.abs(q.x - b.at.x) < 1.5;
+      const inLane = Math.abs(q.x - b.at.x) < 0.7 && Math.abs(q.z - b.at.z) < 0.9;
+      // Close once you are through (or after 12 s), never on top of you.
+      if ((through || performance.now() - t0 > 12_000) && !inLane) { clearInterval(tick); b.collider.setEnabled(true); b.set(false); }
+    }, 150);
+    this.timers.push(tick);
+    return true;
   }
 
   /** Open a gate: its blocking box stops colliding for a few seconds. */

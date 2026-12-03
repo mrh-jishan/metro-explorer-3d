@@ -75,7 +75,7 @@ export interface ZoneDef { id: string; at: V2; size: V2; label?: string; to?: { 
  * before rotation. Escalators going down cut a hole in the floor; their
  * steps carry you, and the end of the run can move you to another location.
  */
-export type PropKind = 'atm' | 'ticketMachine' | 'escalator' | 'booth' | 'egate' | 'kiosk' | 'carousel' | 'stanchions' | 'bench' | 'plant' | 'trolleys' | 'board' | 'trainWindow' | 'trainDisplay' | 'seats' | 'poles';
+export type PropKind = 'atm' | 'ticketMachine' | 'escalator' | 'booth' | 'egate' | 'kiosk' | 'carousel' | 'stanchions' | 'bench' | 'plant' | 'trolleys' | 'board' | 'trainWindow' | 'trainDisplay' | 'seats' | 'poles' | 'goods';
 export interface PropDef {
   kind: PropKind;
   at: V2;
@@ -162,6 +162,8 @@ export interface Effect {
   speak?: { text: string; lang: string };
   /** Move to another location (e.g. after a taxi ride). */
   goto?: { location: string; spawn: string };
+  /** Open the e-gate nearest to you (glass slides back), then walk through. */
+  opengate?: boolean;
   /** Script variables (e.g. bag fee), used by "basket" payments as extra. */
   extra?: number;
 }
