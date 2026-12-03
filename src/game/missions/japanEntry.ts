@@ -8,10 +8,11 @@ import type { FormDef, Objective, Script, Traveller } from '../types';
  *    immigration officer and the staffed customs counter.
  * Paper forms are still accepted, though Japan is moving to digital.
  */
-export function traveller(flight: string, from: string): Traveller {
+export function traveller(flight: string, from: string, stayAt?: { hotel: string; address: string; phone: string }): Traveller {
   return {
     name: 'MORGAN ALEX', nationality: 'Australia', passport: 'PA4827316', born: '14 MAR 1994', sex: 'M',
     flight, from, stay: '7 days', hotel: 'Hotel Sakura Shinjuku', address: '3-14-5 Shinjuku, Shinjuku-ku, Tokyo', phone: '03-1234-5678', purpose: 'Sightseeing',
+    ...stayAt,
   };
 }
 

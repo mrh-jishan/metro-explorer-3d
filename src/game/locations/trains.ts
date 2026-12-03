@@ -9,7 +9,7 @@ import type { BoxDef, LocationDef, PropDef, SignDef } from '../types';
  * luggage space). The windows show the scenery passing; the displays show the
  * next station.
  */
-export type TrainStyle = 'coach' | 'nex' | 'skyliner' | 'jp-commuter' | 'shinkansen' | 'nyc-subway' | 'tube' | 'elizabeth' | 'hex' | 'arex-express' | 'arex-allstop' | 'seoul-metro' | 'airtrain';
+export type TrainStyle = 'coach' | 'nex' | 'skyliner' | 'rapit' | 'nankai' | 'osaka-metro' | 'citybus' | 'jp-commuter' | 'shinkansen' | 'nyc-subway' | 'tube' | 'elizabeth' | 'hex' | 'arex-express' | 'arex-allstop' | 'seoul-metro' | 'airtrain';
 
 interface Spec {
   name: string; nameLocal?: string; length: number; width: number;
@@ -21,6 +21,10 @@ interface Spec {
 const SPECS: Record<TrainStyle, Spec> = {
   nex: { name: "Narita Express (N'EX)", nameLocal: '成田エクスプレス', length: 20, width: 3, seat: 0x991b1b, floor: 0x3f3f46, wall: 0xf4f4f5, accent: 0xdc2626, band: 0x111827, layout: 'rows22', doors: 1, sign: { text: 'Luggage racks', sub: 'Lock your suitcase in the rack', bg: '#991b1b' } },
   skyliner: { name: 'Keisei Skyliner', nameLocal: 'スカイライナー', length: 20, width: 3, seat: 0x1e3a8a, floor: 0x52525b, wall: 0xf1f5f9, accent: 0x2563eb, band: 0x1e3a8a, layout: 'rows22', doors: 1 },
+  rapit: { name: 'Nankai rapi:t', nameLocal: 'ラピート', length: 20, width: 2.9, seat: 0x1e3a8a, floor: 0x4b5563, wall: 0xeef2f7, accent: 0x1d4ed8, band: 0x172554, layout: 'rows22', doors: 1, sign: { text: 'Reserved seats', sub: '全席指定 · check your car and seat', bg: '#172554' } },
+  nankai: { name: 'Nankai Airport Express', nameLocal: '空港急行', length: 20, width: 2.9, seat: 0x0f766e, floor: 0x8d8f8c, wall: 0xeeeeea, accent: 0xf97316, band: 0x1d4ed8, layout: 'bench', straps: true, doors: 3, priority: 0x2563eb, sign: { text: 'Luggage space', sub: 'Keep suitcases clear of the doors', bg: '#1d4ed8' } },
+  'osaka-metro': { name: 'Midōsuji Line', nameLocal: '御堂筋線', length: 18, width: 2.9, seat: 0xb91c1c, floor: 0x8d8f8c, wall: 0xeeeeea, accent: 0xe5171f, band: 0xe5171f, layout: 'bench', straps: true, doors: 4, priority: 0x2563eb, sign: { text: 'Priority seats', sub: '優先座席 · please give up your seat', bg: '#2563eb' } },
+  citybus: { name: 'Kyoto City Bus 206', nameLocal: '市バス', length: 10, width: 2.5, seat: 0x166534, floor: 0x57534e, wall: 0xf5f5ef, accent: 0x16a34a, band: 0x166534, layout: 'rows22', straps: true, doors: 2, sign: { text: 'Pay when you get off', sub: '運賃は降りる時に · ¥230 flat fare', bg: '#166534' } },
   coach: { name: 'Airport Limousine Bus', nameLocal: 'リムジンバス', length: 11, width: 2.5, seat: 0x7c2d12, floor: 0x57534e, wall: 0xf5f5f4, accent: 0xf59e0b, band: 0xb45309, layout: 'rows22', doors: 1, sign: { text: 'Fasten your seat belt', sub: 'シートベルトをお締めください', bg: '#b45309' } },
   'jp-commuter': { name: 'Commuter train', nameLocal: '電車', length: 20, width: 3, seat: 0x9f1239, floor: 0x8d8f8c, wall: 0xeeeeea, accent: 0xf59e0b, band: 0xd6202b, layout: 'bench', straps: true, doors: 3, priority: 0x2563eb, sign: { text: 'Priority seats', sub: '優先席 · please give up your seat', bg: '#2563eb' } },
   shinkansen: { name: 'Shinkansen car', nameLocal: '新幹線', length: 24, width: 3.4, seat: 0x2f4a7a, floor: 0x7c8b97, wall: 0xf1f1ee, accent: 0xf59e0b, band: 0x1f4fa8, layout: 'rows32', doors: 1 },

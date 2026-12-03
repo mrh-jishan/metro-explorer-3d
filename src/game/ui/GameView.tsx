@@ -181,6 +181,7 @@ function Mission({ mission: M }: { mission: GameMission }) {
     if (it.queue && !check(`zone:${it.queue}`)) { say('Please join the back of the line. Queue-jumping is a big no-no.', 'bad'); fx.sfx('fail'); return; }
     if (it.sets) setFlag(it.sets);
     if (it.emote) fx.emote(it.emote);
+    if (it.say) { say(it.say, it.tone ?? 'info'); if (it.tone === 'bad') fx.sfx('fail'); }
     switch (it.kind) {
       case 'door': if (it.to) enter(it.to.location, it.to.spawn); break;
       case 'gate': gate(it); break;

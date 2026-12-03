@@ -62,6 +62,9 @@ export interface InteractableDef {
   /** Shown instead of opening when the condition fails. */
   blockedSay?: string;
   /** Flag set when used (e.g. entering a shop). */
+  /** A message when used (e.g. a wrong platform, a photo spot). */
+  say?: string;
+  tone?: 'good' | 'bad' | 'info';
   sets?: string;
   /** train: which of the mission's rides this boards (default 'main'). */
   ride?: string;

@@ -21,6 +21,18 @@ export const GAME_INFO: Record<string, GameTeaser> = {
     skills: ['🛂 Immigration', '🏧 Cash', '🎫 Tickets', '🚆 Trains', '🙇 Etiquette', '🗣️ Phrases'],
     theme: { from: '#ff6a4d', to: '#9f1239', scene: '🗼' },
   },
+  osaka: {
+    missions: [['osaka-kansai', 'Landing at Kansai', '🛬'], ['osaka-namba', 'Takoyaki in Dotonbori', '🐙']],
+    pitch: 'Land at Kansai Airport, take the Nankai rapi:t to Namba, then ride the Midōsuji Line and order takoyaki in Dotonbori.',
+    skills: ['🛂 Immigration', '🏧 Cash', '🎫 Tickets', '🚆 Trains', '↗️ Stand right', '🗣️ Kansai-ben'],
+    theme: { from: '#ff8a3d', to: '#1d4ed8', scene: '🏯' },
+  },
+  kyoto: {
+    missions: [['kyoto-temples', 'Bus 206 to Kiyomizu-dera', '⛩️']],
+    pitch: 'Find the right bus stop, board at the back and pay at the front, then temple manners at Kiyomizu-dera and Gion\'s no-photo alleys.',
+    skills: ['🚌 City bus', '🪙 Exact fare', '🙏 Temple manners', '💧 Otowa waterfall', '📵 Gion rules'],
+    theme: { from: '#16a34a', to: '#7c2d12', scene: '⛩️' },
+  },
   nyc: {
     missions: [['nyc-jfk', 'Landing at JFK', '🛬'], ['nyc-subway', 'Your first subway ride', '🚇']],
     pitch: 'Clear passport control at JFK, ride the AirTrain, tap OMNY and take the E train to Times Square.',
