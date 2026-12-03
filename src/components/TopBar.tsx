@@ -2,6 +2,7 @@ import { Logo } from './Logo';
 import { Search } from './Search';
 import { useSignal } from '@preact/signals';
 import { availableCities, cityPack } from '../state/city';
+import { GAME_CITIES } from '../game/cities';
 import { level, progress, XP_PER_LEVEL } from '../state/progress';
 import { baseRoute, href } from '../state/ui';
 
@@ -34,6 +35,7 @@ export function TopBar() {
         )}
       </div>
       <nav class="nav">
+        <a class="nav-play" href={`#/${GAME_CITIES.has(baseRoute.value.city ?? 'tokyo') ? baseRoute.value.city ?? 'tokyo' : 'tokyo'}/play`} title="Play the travel game">▶ Play</a>
         {([['explore', 'Explore'], ['line', 'Lines'], ['plan', 'Plan'], ['missions', 'Missions'], ['costs', 'Costs']] as const).map(([v, label]) => (
           <a key={v} href={href(v)} class={nav === v ? 'active' : ''}>{label}</a>
         ))}

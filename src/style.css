@@ -1001,7 +1001,6 @@ html, body { touch-action: pan-x pan-y; }
 .g-phrase small { color: var(--ink-3); }
 .g-task { padding: 9px 12px; border-radius: 10px; background: #fff; font-size: 14px; }
 .g-task.done { color: var(--ok); text-decoration: line-through; opacity: .8; }
-.play-cta { background: linear-gradient(180deg, #ff6a4d, #c8302a) !important; }
 @media (hover: hover) and (pointer: fine) { .g-joy { display: none; } }
 @media (max-width: 720px) {
   .g-objective { top: calc(60px + env(safe-area-inset-top)); left: 8px; right: 8px; width: auto; padding: 10px 12px; }
@@ -1102,3 +1101,41 @@ button.g-phrase { border: 0; text-align: left; font-family: inherit; cursor: poi
 /* Keyboard focus inside panels */
 .g-card .g-choice:focus-visible, .g-card .g-opts button:focus-visible, .g-card .g-keypad button:focus-visible { outline: 3px solid #f5a524; outline-offset: 2px; }
 .g-act-item:focus-visible, .g-act-target:focus-visible { outline: 3px solid #f5a524; outline-offset: 3px; }
+
+/* Travel game: home hero card and top bar tab */
+.game-hero { position: relative; display: grid; grid-template-columns: 132px 1fr; gap: 16px; margin: 0 0 22px; padding: 18px; border-radius: 22px; color: #fff; overflow: hidden;
+  background: radial-gradient(120% 140% at 0% 0%, #ff7a59 0%, #e0342b 38%, #7a1430 100%); box-shadow: 0 18px 44px rgba(200,48,42,.35); }
+.game-hero::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(115deg, rgba(255,255,255,.06) 0 2px, transparent 2px 22px); pointer-events: none; }
+.gh-art { position: relative; display: grid; place-items: center; border-radius: 18px; background: rgba(255,255,255,.14); box-shadow: inset 0 0 0 1px rgba(255,255,255,.22); min-height: 132px; }
+.gh-scene { font-size: 64px; filter: drop-shadow(0 8px 14px rgba(0,0,0,.3)); animation: gh-bob 3s ease-in-out infinite; }
+.gh-float { position: absolute; font-size: 22px; animation: gh-bob 3.4s ease-in-out infinite; }
+.gh-float.a { top: 8px; left: 10px; } .gh-float.b { top: 10px; right: 10px; animation-delay: -.8s; }
+.gh-float.c { bottom: 10px; left: 12px; animation-delay: -1.6s; } .gh-float.d { bottom: 8px; right: 12px; animation-delay: -2.4s; }
+@keyframes gh-bob { 50% { transform: translateY(-5px); } }
+.gh-body { position: relative; z-index: 1; min-width: 0; }
+.gh-eyebrow { font-size: 12px; font-weight: 700; letter-spacing: .02em; opacity: .92; display: flex; align-items: center; gap: 8px; }
+.gh-new { background: #fff; color: #c8302a; font-weight: 800; padding: 2px 8px; border-radius: 99px; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
+.game-hero h2 { font-size: 22px; line-height: 1.15; letter-spacing: -.02em; margin: 8px 0 6px; color: #fff; }
+.game-hero p { margin: 0 0 10px; font-size: 14px; line-height: 1.45; opacity: .95; }
+.gh-skills { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+.gh-skills span { font-size: 12px; font-weight: 600; padding: 4px 9px; border-radius: 99px; background: rgba(255,255,255,.16); box-shadow: inset 0 0 0 1px rgba(255,255,255,.2); }
+.gh-cta { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.gh-play { display: inline-flex; align-items: center; gap: 12px; padding: 10px 18px 10px 10px; border-radius: 16px; background: #fff; color: #1d2a2f; text-decoration: none; box-shadow: 0 10px 24px rgba(0,0,0,.22); transition: transform .15s, box-shadow .15s; }
+.gh-play:hover { transform: translateY(-2px); box-shadow: 0 14px 30px rgba(0,0,0,.28); }
+.gh-play:focus-visible { outline: 3px solid #fde047; outline-offset: 3px; }
+.gh-tri { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: linear-gradient(180deg, #ff6a4d, #c8302a); color: #fff; font-size: 16px; animation: gh-pulse 2.2s ease-out infinite; }
+@keyframes gh-pulse { 0% { box-shadow: 0 0 0 0 rgba(255,106,77,.6); } 70%, 100% { box-shadow: 0 0 0 12px rgba(255,106,77,0); } }
+.gh-play b { display: block; font-size: 15px; }
+.gh-play small { display: block; font-size: 12px; color: var(--ink-2); margin-top: 2px; }
+.gh-all { color: #fff; font-weight: 700; font-size: 14px; text-decoration: none; opacity: .95; }
+.gh-all:hover { text-decoration: underline; }
+.nav a.nav-play { white-space: nowrap; background: linear-gradient(180deg, #ff6a4d, #c8302a); color: #fff; font-weight: 800; }
+.nav a.nav-play:hover { filter: brightness(1.08); background: linear-gradient(180deg, #ff6a4d, #c8302a); color: #fff; }
+@media (max-width: 720px) {
+  .game-hero { grid-template-columns: 1fr; padding: 16px; }
+  .gh-art { min-height: 86px; grid-template-columns: repeat(5, 1fr); }
+  .gh-scene { font-size: 44px; }
+  .gh-float { position: static; font-size: 24px; }
+  .gh-play { flex: 1 1 100%; }
+}
+@media (prefers-reduced-motion: reduce) { .gh-scene, .gh-float, .gh-tri { animation: none; } }
